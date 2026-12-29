@@ -4,13 +4,13 @@ The code is in place. These steps need the studio's own accounts.
 
 ## 1. Address (P1-3, P1-4)
 
-Fill in `src/config/address.js`, copying the Google Business Profile exactly. It then appears in Find us, the footer, the landing pages, the structured data and the booking messages. `INSTAGRAM_URL` and `GOOGLE_REVIEWS_URL` are in `src/config/site.js`.
+The address is set in `src/config/address.js` and must match the Google Business Profile exactly. It appears in Find us, the footer, the landing pages, the structured data and the booking messages. `INSTAGRAM_URL` and `GOOGLE_REVIEWS_URL` are in `src/config/site.js`.
 
 After deploying, run the home page through Google's Rich Results Test.
 
 ## 2. Tag Manager, GA4 and Meta Pixel (P0-1, P0-2)
 
-1. Create a GTM web container. Set `VITE_GTM_ID` in Vercel and redeploy (it is read at build time).
+1. Done: container `GTM-PFTQ7P5H` is set in `src/config/site.js`. It loads only on vigourpilates.com, not on previews or localhost.
 2. Add a **Google tag** with the GA4 Measurement ID, firing on Initialization.
 3. Add one **GA4 event** tag with the event name `{{Event}}`, on a Custom Event trigger that matches this regex:
    `^(trial_form_submit|whatsapp_click|call_click|quiz_start|quiz_complete|pricing_plan_click|directions_click)$`

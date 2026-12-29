@@ -1,6 +1,6 @@
 // All tracking goes through Google Tag Manager. GA4 and the Meta Pixel are tags
 // inside the GTM container (see docs/launch-setup.md), so there is one ID here.
-const GTM_ID = import.meta.env.VITE_GTM_ID;
+import { GTM_ID } from '../config/site';
 
 export function track(event, params = {}) {
   window.dataLayer = window.dataLayer || [];
@@ -19,7 +19,8 @@ export function initAnalytics() {
     else if (href.startsWith('tel:')) track('call_click', { link_location: location });
   }, { capture: true });
 
-  if (!GTM_ID) return;
+  // Real site only, so previews and local work don't pollute the reports.
+  if (!/(^|\.)vigourpilates\.com$/.test(window.location.hostname)) return;
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
   const s = document.createElement('script');

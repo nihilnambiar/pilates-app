@@ -23,7 +23,10 @@ export const formatAddress = (a = ADDRESS) =>
 
 export const DIRECTIONS_URL = 'https://share.google/nFWKDIzAMm9hc5J24';
 export const GOOGLE_REVIEWS_URL = 'https://share.google/nFWKDIzAMm9hc5J24';
-export const INSTAGRAM_URL = ''; // e.g. https://www.instagram.com/<handle>/ (link is hidden while blank)
+export const INSTAGRAM_URL = 'https://www.instagram.com/vigourpilatessstudio/';
+
+// Google Tag Manager container. Public by design; it is visible in the page source.
+export const GTM_ID = 'GTM-PFTQ7P5H';
 
 export const RATING = '4.9';
 
