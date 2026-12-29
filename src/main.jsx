@@ -2,20 +2,20 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { initAnalytics } from './utils/analytics';
 import './index.css';
 
-console.log('🚀 App starting...');
-console.log('Firebase config check:', {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ? '✅ Set' : '❌ MISSING',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ? '✅ Set' : '❌ MISSING',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ? '✅ Set' : '❌ MISSING',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID ? '✅ Set' : '❌ MISSING',
-});
+initAnalytics();
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const root = document.getElementById('root');
+const app = (
   <React.StrictMode>
     <BrowserRouter>
       <App />
     </BrowserRouter>
   </React.StrictMode>
 );
+
+// Public pages arrive pre-rendered; the dashboard, admin and dev server don't.
+if (root.hasChildNodes()) ReactDOM.hydrateRoot(root, app);
+else ReactDOM.createRoot(root).render(app);

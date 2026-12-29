@@ -141,7 +141,7 @@ const TextPressure = ({
   }, [width, weight, italic, alpha]);
 
   const styleEl = useMemo(() => (
-    <style>{`
+    <style dangerouslySetInnerHTML={{ __html: `
       @font-face {
         font-family: '${fontFamily}';
         src: url('${fontUrl}') format('woff2');
@@ -155,14 +155,16 @@ const TextPressure = ({
         -webkit-text-stroke-width: ${strokeWidth}px;
         -webkit-text-stroke-color: ${strokeColor};
       }
-    `}</style>
+    ` }} />
   ), [fontFamily, fontUrl, textColor, strokeColor, strokeWidth]);
 
   return (
     <div ref={containerRef} className="relative w-full h-full bg-transparent" style={{overflow:"visible"}}>
       {styleEl}
-      <h1
+      <h1 className="sr-only">{text}</h1>
+      <div
         ref={titleRef}
+        aria-hidden="true"
         className={`${className} ${flex ? 'flex justify-between' : ''} ${stroke ? 'tp-stroke' : ''} uppercase`}
         style={{
           fontFamily: `"${fontFamily}", sans-serif`,
@@ -180,7 +182,7 @@ const TextPressure = ({
             {char === ' ' ? '\u00A0' : char}
           </span>
         ))}
-      </h1>
+      </div>
     </div>
   );
 };

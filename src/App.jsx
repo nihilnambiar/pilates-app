@@ -1,6 +1,6 @@
 // src/App.jsx
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute, AdminRoute, PublicRoute } from './components/shared/ProtectedRoute';
 import { Toaster } from 'react-hot-toast';
@@ -8,12 +8,15 @@ import { Toaster } from 'react-hot-toast';
 // Landing page loads eagerly — it's what nearly every first-time visitor
 // hits, so there's no point deferring it behind an extra network round trip.
 import LandingPage from './pages/LandingPage';
+import { landingPages } from './content/landingPages';
+import { publicRoutes } from './content/seo';
 
 // Everything else is route-split: an anonymous visitor to "/" should never
 // have to download the admin panel or user dashboard's JS, and vice versa.
 const AuthPage             = lazy(() => import('./pages/AuthPage'));
 const ReviewPage           = lazy(() => import('./pages/ReviewPage'));
 const TermsPage            = lazy(() => import('./pages/TermsPage'));
+const ServiceLandingPage   = lazy(() => import('./pages/ServiceLandingPage'));
 const ComparePage          = lazy(() => import('./pages/ComparePage'));
 const TestimonialsAdmin    = lazy(() => import('./pages/admin/TestimonialsAdmin'));
 const TrialBookingsAdmin   = lazy(() => import('./pages/admin/TrialBookingsAdmin'));
@@ -38,12 +41,18 @@ function RouteFallback() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0d0d0d' }}>
       <div style={{ width: 28, height: 28, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.15)', borderTopColor: '#1E80C2', animation: 'spin 0.8s linear infinite' }} />
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg); } }` }} />
     </div>
   );
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const route = publicRoutes.find((r) => r.path === pathname);
+    if (route) document.title = route.title;
+  }, [pathname]);
+
   return (
     <AuthProvider>
       <Toaster
@@ -80,6 +89,11 @@ export default function App() {
 
           {/* Pilates vs Gym vs Yoga */}
           <Route path="/compare" element={<ComparePage />} />
+
+          {/* Search landing pages */}
+          {landingPages.map((p) => (
+            <Route key={p.path} path={p.path} element={<ServiceLandingPage page={p} />} />
+          ))}
 
           {/* Auth */}
           <Route element={<PublicRoute />}>

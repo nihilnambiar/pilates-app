@@ -1,20 +1,19 @@
 import { Resend } from 'resend';
+import { formatAddress } from '../src/config/site.js';
+import { escapeHtml, longDate } from './_format.js';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-
-  const { name, email, phone, date, time, message } = req.body;
-  if (!email || !name) return res.status(400).json({ error: 'Missing fields' });
-
-  const firstName = name.split(' ')[0];
-
-  const preferredDate = date
-    ? new Date(date + 'T00:00:00').toLocaleDateString('en-IN', {
-        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-      })
-    : null;
+// Emails the studio, and the guest too when they gave an email address.
+// Never rejects: a booking must not fail because an email did.
+export async function sendTrialEmails(booking) {
+  if (!process.env.RESEND_API_KEY) return console.error('Trial emails skipped: RESEND_API_KEY is not set');
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { email, phone, date, time } = booking;
+  const name = escapeHtml(booking.name);
+  const message = escapeHtml(booking.message);
+  const firstName = name.trim().split(/\s+/)[0];
+  const preferredDate = longDate(date);
+  const address = escapeHtml(formatAddress());
 
   const html = `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -38,7 +37,7 @@ export default async function handler(req, res) {
   </p>
 
   <p style="font-size:16px;color:#3a3a3a;line-height:1.8;margin:0 0 28px;">
-    Quick note: Our trial slots are limited each day to ensure personal attention, so we'll help you lock in the best available time.
+    Need to change the time? Just reply to this email or message us on WhatsApp.
   </p>
 
   <div style="margin:0 0 8px;border-top:1px solid #e8e0d4;"></div>
@@ -56,6 +55,7 @@ export default async function handler(req, res) {
   <p style="font-family:Arial,sans-serif;font-size:13px;font-weight:600;color:#1a1a1a;margin:24px 0 12px;letter-spacing:0.01em;">Trial Details:</p>
   <ul style="padding-left:20px;margin:0 0 28px;">
     <li style="font-size:15px;color:#3a3a3a;line-height:2.2;">Session Fee: <strong style="color:#1a1a1a;">₹1,000</strong> (pay at the studio via cash or UPI)</li>
+    <li style="font-size:15px;color:#3a3a3a;line-height:2.2;">Where: ${address}</li>
     <li style="font-size:15px;color:#3a3a3a;line-height:2.2;">Experience Level: Absolute beginners welcome</li>
   </ul>
 
@@ -89,7 +89,7 @@ export default async function handler(req, res) {
 <p style="font-size:13px;color:#888;margin:0 0 16px;">New trial booking via vigourpilates.com</p>
 <table style="border-collapse:collapse;font-size:14px;">
   <tr><td style="padding:6px 16px 6px 0;color:#888;">Name</td><td style="color:#111;font-weight:600;">${name}</td></tr>
-  <tr><td style="padding:6px 16px 6px 0;color:#888;">Email</td><td style="color:#111;">${email}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#888;">Email</td><td style="color:#111;">${escapeHtml(email) || '—'}</td></tr>
   ${phone ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Phone</td><td style="color:#111;">${phone}</td></tr>` : ''}
   ${preferredDate ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Date</td><td style="color:#111;">${preferredDate}</td></tr>` : ''}
   ${time ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Time</td><td style="color:#111;font-weight:600;">${time}</td></tr>` : ''}
@@ -98,33 +98,29 @@ export default async function handler(req, res) {
 <p style="font-size:12px;color:#bbb;margin-top:20px;"><a href="https://vigourpilates.com/admin/trials" style="color:#c9a84c;">View in admin panel →</a></p>
 </body></html>`;
 
-  const text = `Hi ${firstName},\n\nWe just received your trial session request — and we're excited to have you experience Pilates with us.\n\nYou're booked in for ${preferredDate} at ${time} — your spot is reserved. One of our team members may still reach out via call or WhatsApp to say hi before your session.\n\nQuick note: Our trial slots are limited each day to ensure personal attention, so we'll help you lock in the best available time.\n\n---\n\nHere's how to prepare:\n- Wear comfortable, form-fitting clothes\n- Grip socks are recommended (available at the studio if needed)\n- Bring a water bottle\n- Arrive 5 minutes early\n\nTrial Details:\n- Session Fee: ₹1,000 (pay at the studio via cash or UPI)\n- Experience Level: Absolute beginners welcome\n\nYou don't need any prior experience — your instructor will guide you step-by-step. Most of our members start exactly where you are, and within a few sessions, they begin to feel stronger, more flexible, and more confident in their body.\n\n---\n\nWe're looking forward to welcoming you to the studio, ${firstName} — this could be the start of something really powerful for your body and mind.\n\nSee you soon,\nThe Vigour Team\nVigour Pilates Studio, Pune\n\nQuestions? Reply here or call us at +91 70702 11070\nvigourpilates.com`;
+  const text = `Hi ${firstName},\n\nWe just received your trial session request — and we're excited to have you experience Pilates with us.\n\nYou're booked in for ${preferredDate} at ${time} — your spot is reserved. One of our team members may still reach out via call or WhatsApp to say hi before your session.\n\nNeed to change the time? Just reply to this email or message us on WhatsApp.\n\n---\n\nHere's how to prepare:\n- Wear comfortable, form-fitting clothes\n- Grip socks are recommended (available at the studio if needed)\n- Bring a water bottle\n- Arrive 5 minutes early\n\nTrial Details:\n- Session Fee: ₹1,000 (pay at the studio via cash or UPI)\n- Where: ${address}\n- Experience Level: Absolute beginners welcome\n\nYou don't need any prior experience — your instructor will guide you step-by-step. Most of our members start exactly where you are, and within a few sessions, they begin to feel stronger, more flexible, and more confident in their body.\n\n---\n\nWe're looking forward to welcoming you to the studio, ${firstName} — this could be the start of something really powerful for your body and mind.\n\nSee you soon,\nThe Vigour Team\nVigour Pilates Studio, Pune\n\nQuestions? Reply here or call us at +91 70702 11070\nvigourpilates.com`;
 
-  try {
-    const results = await Promise.allSettled([
-      resend.emails.send({
-        from: 'Vigour Pilates Studio <hello@vigourpilates.com>',
-        to: email,
-        subject: `${firstName}, we got your trial request 🌿`,
-        html,
-        text,
-      }),
-      resend.emails.send({
-        from: 'Vigour Pilates Studio <hello@vigourpilates.com>',
-        to: 'get2nihil17@gmail.com',
-        subject: `New trial booking — ${name}`,
-        html: adminHtml,
-      }),
-    ]);
+  const jobs = [
+    resend.emails.send({
+      from: 'Vigour Pilates Studio <hello@vigourpilates.com>',
+      to: 'get2nihil17@gmail.com',
+      subject: `New trial booking — ${booking.name}`,
+      html: adminHtml,
+    }),
+  ];
+  if (email) {
+    jobs.push(resend.emails.send({
+      from: 'Vigour Pilates Studio <hello@vigourpilates.com>',
+      to: email,
+      subject: `${booking.name.trim().split(/\s+/)[0]}, you're booked for your trial 🌿`,
+      html,
+      text,
+    }));
+  }
 
-    const userResult = results[0];
-    if (userResult.status === 'rejected') {
-      console.error('User email failed:', userResult.reason);
-    }
-
-    res.status(200).json({ success: true });
-  } catch (err) {
-    console.error('Trial email error:', err);
-    res.status(500).json({ error: 'Failed to send email' });
+  // Resend reports API failures in `error` rather than by rejecting.
+  for (const r of await Promise.allSettled(jobs)) {
+    const err = r.status === 'rejected' ? r.reason : r.value?.error;
+    if (err) console.error('Trial email failed:', err);
   }
 }

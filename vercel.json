@@ -1,5 +1,8 @@
 {
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/app.html" }
+  ],
+  "crons": [
+    { "path": "/api/trial-reminders", "schedule": "30 12 * * *" }
   ]
 }

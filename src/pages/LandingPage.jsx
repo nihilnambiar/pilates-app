@@ -1,10 +1,18 @@
 import { motion, useScroll, useTransform, useSpring, useMotionValue, useMotionValueEvent } from "framer-motion";
-import { useRef, useState, useEffect, lazy, Suspense } from "react";
+import { memo, useRef, useState, useEffect, lazy, Suspense } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 import { ArrowRight, Star, ChevronDown, Menu, X, MapPin, Clock, Users } from "lucide-react";
+import LazyVideo from "../components/shared/LazyVideo";
+import WhatsAppButton from "../components/shared/WhatsAppButton";
+import { track } from "../utils/analytics";
+import { loadRazorpay } from "../utils/razorpay";
+import { normalizeIndianMobile, PHONE_ERROR } from "../utils/phone";
+import { formatAddress, whatsappLink, DIRECTIONS_URL, GOOGLE_REVIEWS_URL, INSTAGRAM_URL, PHONE_DISPLAY, PHONE_E164, RATING } from "../config/site";
+import { TRIAL_SLOTS } from "../config/trial";
+import { landingPages } from "../content/landingPages";
 import ChatBot from "../components/shared/ChatBot";
 import QuizNudge from "../components/shared/QuizNudge";
 // Deferred out of the main landing-page bundle: the quiz pulls in recharts +
@@ -19,6 +27,7 @@ import MagicBento from "../components/shared/MagicBento";
 import GlassSurface from "../components/shared/GlassSurface";
 import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
 import { db } from "../services/firebase";
+import { allTestimonials, plans, faqs, instructors } from "../content/home";
 
 // ─── COLOUR TOKENS ────────────────────────────────────────────
 // Steel blue + yellow-green + near-black (matched to Vigour logo)
@@ -290,8 +299,6 @@ function DatePicker({ value, onChange }) {
 }
 
 // ─── Trial Form ───────────────────────────────────────────────
-const TRIAL_SLOTS = ['8:00 AM','9:00 AM','10:00 AM','11:00 AM','12:00 PM'];
-
 function TrialForm() {
   const [form, setForm] = useState({ name:"",email:"",phone:"",date:"",time:"",message:"" });
   const [sent, setSent]       = useState(false);
@@ -299,6 +306,8 @@ function TrialForm() {
   const [slots, setSlots]         = useState({});
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [bookError, setBookError] = useState("");
+  const [result, setResult] = useState({});        // booking API response
+  const [deposit, setDeposit] = useState("idle");  // idle | paying | paid | error
   const set = (k,v) => setForm(f=>({...f,[k]:v}));
 
   // Fetch live slot availability for the selected date, refreshed periodically
@@ -329,7 +338,8 @@ function TrialForm() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.name || !form.email || !form.phone || !form.date || !form.time) return;
+    if (!normalizeIndianMobile(form.phone)) { setBookError(PHONE_ERROR); return; }
+    if (!form.name || !form.date || !form.time) return;
     setLoading(true);
     setBookError("");
     try {
@@ -348,15 +358,8 @@ function TrialForm() {
         fetch(`/api/trial-slots?date=${form.date}`).then(r=>r.json()).then(d=>setSlots(d.slots || {})).catch(()=>{});
         return;
       }
-      try {
-        await fetch("/api/send-trial-confirmation", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: form.name, email: form.email, phone: form.phone, date: form.date, time: form.time, message: form.message }),
-        });
-      } catch (emailErr) {
-        console.error("Email send error:", emailErr);
-      }
+      setResult(data);
+      track("trial_form_submit", { session_date: form.date, session_time: form.time });
       setSent(true);
     } catch (err) {
       console.error("Booking error:", err);
@@ -366,8 +369,33 @@ function TrialForm() {
     }
   };
 
+  const payDeposit = async () => {
+    setDeposit("paying");
+    try {
+      const post = (url, body) => fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const orderRes = await post("/api/create-razorpay-order", { bookingId: result.bookingId });
+      const order = await orderRes.json();
+      if (!orderRes.ok || !(await loadRazorpay())) throw new Error(order.error || "Could not open the payment window.");
+      new window.Razorpay({
+        key: order.key, amount: order.amount, currency: "INR", order_id: order.orderId,
+        name: "Vigour Pilates Studio", description: "Trial session deposit", image: "/logop.png",
+        prefill: { name: form.name, email: form.email, contact: form.phone },
+        modal: { ondismiss: () => setDeposit("idle") },
+        handler: async (response) => {
+          const ok = await post("/api/verify-payment", response).then(r => r.ok).catch(() => false);
+          setDeposit(ok ? "paid" : "error");
+        },
+      }).open();
+    } catch (err) {
+      console.error("Deposit error:", err);
+      setDeposit("error");
+    }
+  };
+
   const calendarLinks = () => {
-    const start = new Date(form.date);
+    const start = new Date(form.date + 'T00:00:00');
     let hour = 10;
     if (form.time) {
       const [, h, period] = form.time.match(/(\d+):\d+\s*(AM|PM)/i) || [];
@@ -378,15 +406,15 @@ function TrialForm() {
 
     const pad = n => String(n).padStart(2, "0");
     const fmtGoogle = d =>
-      `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00Z`;
+      `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
     const fmtIcs = d =>
       `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 
     const title = encodeURIComponent("Trial Pilates Session — Vigour Pilates Studio");
-    const details = encodeURIComponent("Your trial session at Vigour Pilates Studio. We'll confirm the exact time within 24 hours.");
-    const location = encodeURIComponent("Vigour Pilates Studio");
+    const details = encodeURIComponent("Your trial session at Vigour Pilates Studio.");
+    const location = encodeURIComponent(`Vigour Pilates Studio, ${formatAddress()}`);
 
-    const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${fmtGoogle(start)}/${fmtGoogle(end)}&details=${details}&location=${location}`;
+    const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${fmtGoogle(start)}/${fmtGoogle(end)}&details=${details}&location=${location}&ctz=Asia/Kolkata`;
 
     const ics = [
       "BEGIN:VCALENDAR", "VERSION:2.0",
@@ -397,8 +425,8 @@ function TrialForm() {
       `DTSTART:${fmtIcs(start)}`,
       `DTEND:${fmtIcs(end)}`,
       "SUMMARY:Trial Pilates Session — Vigour Pilates Studio",
-      "DESCRIPTION:Your trial session at Vigour Pilates Studio. We'll confirm the exact time within 24 hours.",
-      "LOCATION:Vigour Pilates Studio",
+      "DESCRIPTION:Your trial session at Vigour Pilates Studio.",
+      `LOCATION:Vigour Pilates Studio\\, ${formatAddress().replace(/,/g, "\\,")}`,
       "END:VEVENT", "END:VCALENDAR",
     ].join("\r\n");
 
@@ -429,7 +457,30 @@ function TrialForm() {
         {form.time
           ? <>Your trial session is booked for <strong style={{color:C.white}}>{form.time}</strong>. See you soon!</>
           : "We'll contact you within 24 hours to confirm your trial session."}
+        {result.whatsappSent && <><br/>We've sent the details to your WhatsApp.</>}
       </p>
+      {result.depositInr > 0 && (
+        <div className="mb-8 mx-auto max-w-sm rounded-2xl border p-5" style={{borderColor:"rgba(30,128,194,0.3)"}}>
+          {deposit === "paid" ? (
+            <p className="font-body text-sm" style={{color:C.lime}}>✓ Deposit received. Your balance is due at the studio.</p>
+          ) : (
+            <>
+              <p className="font-body text-sm mb-3" style={{color:"rgba(255,255,255,0.6)"}}>
+                Optional: pay a ₹{result.depositInr} deposit now by UPI or card. It comes off your ₹1,000 trial fee.
+              </p>
+              <button type="button" onClick={payDeposit} disabled={deposit === "paying"}
+                className="w-full py-3 rounded-xl font-body font-semibold text-sm" style={{background:C.gold, color:C.black}}>
+                {deposit === "paying" ? "Opening payment…" : `Pay ₹${result.depositInr} deposit`}
+              </button>
+              {deposit === "error" && (
+                <p className="font-body text-xs mt-3" style={{color:"#f08080"}}>
+                  We couldn't confirm that payment. Your trial is still booked. If money was deducted, message us on WhatsApp.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {form.date && (
         <div style={{display:"flex", flexDirection:"column", alignItems:"center", gap:"10px"}}>
           <p style={{color:"rgba(255,255,255,0.4)", fontSize:"12px", marginBottom:"4px"}}>Save to your calendar</p>
@@ -480,25 +531,25 @@ function TrialForm() {
     <form onSubmit={submit} className="space-y-4">
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}}>Full Name *</label>
-          <input style={inputStyle} placeholder="Your name"
+          <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}} htmlFor="trial-name">Full Name *</label>
+          <input id="trial-name" name="name" autoComplete="name" style={inputStyle} placeholder="Your name"
             value={form.name} onChange={e=>set("name",e.target.value)} required
             onFocus={e=>e.target.style.borderColor=C.gold}
             onBlur={e=>e.target.style.borderColor="rgba(30,128,194,0.3)"}/>
         </div>
         <div>
-          <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}}>Email *</label>
-          <input type="email" style={inputStyle} placeholder="you@example.com"
-            value={form.email} onChange={e=>set("email",e.target.value)} required
+          <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}} htmlFor="trial-phone">Mobile Number (WhatsApp) *</label>
+          <input id="trial-phone" name="tel" type="tel" inputMode="tel" autoComplete="tel" required style={inputStyle} placeholder="+91 98765 43210"
+            value={form.phone} onChange={e=>set("phone",e.target.value)}
             onFocus={e=>e.target.style.borderColor=C.gold}
             onBlur={e=>e.target.style.borderColor="rgba(30,128,194,0.3)"}/>
         </div>
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}}>Phone</label>
-          <input style={inputStyle} placeholder="+91 98765 43210"
-            value={form.phone} onChange={e=>set("phone",e.target.value)}
+          <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}} htmlFor="trial-email">Email (optional)</label>
+          <input id="trial-email" name="email" autoComplete="email" type="email" style={inputStyle} placeholder="you@example.com"
+            value={form.email} onChange={e=>set("email",e.target.value)}
             onFocus={e=>e.target.style.borderColor=C.gold}
             onBlur={e=>e.target.style.borderColor="rgba(30,128,194,0.3)"}/>
         </div>
@@ -543,15 +594,15 @@ function TrialForm() {
       )}
 
       <div>
-        <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}}>Any notes?</label>
-        <textarea style={{...inputStyle, resize:"none"}} rows={3}
+        <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}} htmlFor="trial-notes">Any notes?</label>
+        <textarea id="trial-notes" name="message" autoComplete="off" style={{...inputStyle, resize:"none"}} rows={3}
           placeholder="Experience level, injuries, questions..."
           value={form.message} onChange={e=>set("message",e.target.value)}
           onFocus={e=>e.target.style.borderColor=C.gold}
           onBlur={e=>e.target.style.borderColor="rgba(30,128,194,0.3)"}/>
       </div>
       {bookError && (
-        <p className="text-center text-sm" style={{color:"#f08080"}}>{bookError}</p>
+        <p role="alert" className="text-center text-sm" style={{color:"#f08080"}}>{bookError}</p>
       )}
       <button type="submit" disabled={loading || !form.date || !form.time}
         className="w-full flex items-center justify-center gap-2 font-body font-semibold py-4 rounded-2xl transition-all duration-300"
@@ -569,57 +620,17 @@ function TrialForm() {
       </button>
       <p className="text-center text-xs" style={{color:"rgba(255,255,255,0.4)"}}>
         {!form.date ? "Select a date and time to continue. " : !form.time ? "Select a time slot to continue. " : ""}
-        ₹1,000 paid at the studio. No online payment required.
+        ₹1,000 paid at the studio. We'll use your number to confirm your session.
       </p>
     </form>
   );
 }
 
 // ─── DATA ─────────────────────────────────────────────────────
-const allTestimonials = [
-  { name:"Anum Nawab",          role:"Local Guide · Google Review",  stars:5,
-    text:"Great experience. Love this place. Been going since a month now and really loving the experience. The instructor is super friendly and nice." },
-  { name:"Vandana Jain",        role:"Google Review",                stars:5,
-    text:"Absolutely love this Pilates class! The sessions are well-structured and suitable for all levels. The instructor is very attentive, motivating, and ensures correct form throughout. I've noticed great improvement in my strength and flexibility. Highly recommend to anyone looking for a positive and effective workout experience." },
-  { name:"Alefiya Lohawala",    role:"Local Guide · Google Review",  stars:5,
-    text:"I absolutely love this Pilates class! The instructor is knowledgeable, encouraging, and ensures we maintain proper form. The sessions are a perfect balance of challenging and relaxing, leaving me feeling stronger, more flexible, and energized. Special mention for Ms Diya — my instructor." },
-  { name:"Vijay Pal",           role:"Google Review",                stars:5,
-    text:"Living in the NIBM/Salunke Vihar area, I had no idea such a gem was so close by. The studio is beautifully maintained, the ambiance is calm and inviting, and the instructors are top-notch. It's now my happy place." },
-  { name:"Sakshi Bora",         role:"Google Review",                stars:5,
-    text:"Had a wonderful experience at Vigour Pilates studio! The classes are very well guided & the instructor is very supportive and motivating. Looking forward to continuing more classes here!" },
-  { name:"Sarah Nawab",         role:"Google Review",                stars:5,
-    text:"I've been doing Pilates here and the experience has been amazing! The sessions are well-structured, the environment is welcoming, and the instructor is extremely supportive and knowledgeable. I've noticed great improvements in my strength, flexibility, and overall fitness in a short time." },
-  { name:"Khadija Mohammed",    role:"Google Review",                stars:5,
-    text:"I've had an excellent experience at this Pilates studio, and I'm especially grateful for the training and guidance provided by Ms. Diya. She is highly knowledgeable, attentive, and ensures that every movement is done with the correct form. I've noticed significant improvements in my strength, posture, and overall body conditioning." },
-  { name:"Medha Mehrotra",      role:"Local Guide · Google Review",  stars:5,
-    text:"I have had 5 sessions here till now and felt so amazing after all 5 of them. Trainers are welcoming and provide proper guidance — workouts are challenging yet rewarding!" },
-  { name:"Tehreem Tamboli",     role:"Google Review",                stars:5,
-    text:"Amazing experience. Trainees are wonderful." },
-  { name:"Muskan Shaikh",       role:"Google Review",                stars:5,
-    text:"It was a positive experience for me. I felt good both during and after the session. I could actually feel my core and other muscles working, especially in exercises where form really matters, and that made the workout feel effective without being too exhausting. I'm definitely looking forward to attending more sessions!" },
-  { name:"Snehal Mendhe",       role:"Local Guide · Google Review",  stars:5,
-    text:"I have been doing Pilates here since 2 months and my experience has been amazing. All the trainers are knowledgeable and I have seen significant improvement in my physique." },
-  { name:"Try Peace",           role:"Google Review",                stars:5,
-    text:"The website has a clean and polished look that immediately feels trustworthy and welcoming. The conversational design makes the messaging feel natural and easy to follow, helping visitors quickly understand what the studio offers." },
-  { name:"Tanishka Murthy",     role:"Local Guide · Google Review",  stars:5,
-    text:"I loved the studio. A really clean space with enough room to move around without being in people's way." },
-  { name:"Vinaykumar Poduval",  role:"Google Review",                stars:5,
-    text:"It has a good ambience with the latest trend in physical & mental fitness & proper guidance from a professional trainer." },
-  { name:"Bindu Poduval",       role:"Google Review",                stars:5,
-    text:"It's a place full of positive vibes and great interiors with modern equipments. The trainers are super enthusiastic and professional. Great place with great people. Keep up the good work!" },
-  { name:"Jyoti Murthy",        role:"Google Review",                stars:5,
-    text:"This Pilates studio has instructors who are knowledgeable, patient, and really focus on proper form. The atmosphere is calm and welcoming, making every session enjoyable. I highly recommend for anyone looking to improve their strength and overall well-being." },
-  { name:"Shomit Ganguly",      role:"Local Guide · Google Review",  stars:5,
-    text:"Excellent Pilates Studio in NIBM. The space is clean, modern, and welcoming — I've seen both beginners and advanced practitioners. The instructors are highly qualified and focus on proper form, strength, and flexibility. Highly recommend." },
-  { name:"Aishwarya Poduval",   role:"Google Review",                stars:5,
-    text:"Absolutely love my experience at Vigour Pilates Studio! From day one, the level of personal attention has been amazing — every session feels tailored and intentional. Pilates has completely changed my perspective on fitness; it's incredible." },
-  { name:"Sarika Babar",        role:"Google Review",                stars:5,
-    text:"It was my first experience of Pilates at Vigour Studio. I have sciatica and I was hesitant initially, but the trainer Diya made me comfortable and informed that Pilates will only improve my condition. And indeed Pilates is the fastest and easiest way to build core strength." },
-];
 
-function TestimonialCard({ t, C }) {
+function TestimonialCard({ t, C, hidden }) {
   return (
-    <div className="flex-shrink-0 w-80 p-7 rounded-3xl border"
+    <div aria-hidden={hidden || undefined} className="flex-shrink-0 w-80 p-7 rounded-3xl border"
       style={{background:"rgba(255,255,255,0.04)", borderColor:"rgba(30,128,194,0.15)"}}>
       <div className="flex gap-1 mb-4">
         {Array(t.stars).fill(0).map((_,j)=>(
@@ -641,58 +652,8 @@ function TestimonialCard({ t, C }) {
 }
 
 
-const plans = [
-  { name:"Experience",
-    price:"₹1,999",  sub:"3 sessions",  perClass:"₹666 per session",  amount:1999,
-    features:["All apparatus","Guided by trainer","Beginner friendly","Try before you commit"],
-    highlight:false, badge:"Try First" },
-  { name:"Starter",
-    price:"₹7,000",  sub:"8 sessions",  perClass:"₹875 per session",  amount:7000,
-    features:["All apparatus","Guided by trainer","Flexible scheduling","Valid for 30 days"],
-    highlight:false },
-  { name:"Standard",
-    price:"₹10,000", sub:"12 sessions", perClass:"₹833 per session",  amount:10000,
-    features:["All apparatus","Guided by trainer","Flexible scheduling","Valid for 30 days"],
-    highlight:false },
-  { name:"Best Value",
-    price:"₹16,000", sub:"22 sessions", perClass:"₹727 per session",  amount:16000,
-    features:["All apparatus","Guided by trainer","Flexible scheduling","Valid for 45 days"],
-    highlight:true,
-    badge:"Most Popular", social:"Most chosen by our members" },
-  { name:"Elite",
-    price:"₹22,000", sub:"32 sessions", perClass:"₹688 per session",  amount:22000,
-    features:[
-      "Personalised progress tracking",
-      "Nutrition guidance & support",
-      "Priority booking & flexibility",
-      "Direct trainer access",
-      "Bonus session benefits",
-    ],
-    highlight:false, isElite:true },
-  { name:"Family Takeover",
-    price:"₹599",    sub:"per person · max 8", perClass:"Weekend group session", amount:599,
-    features:["Exclusive studio access","Up to 8 people","Dedicated instructor","Perfect for families & friends","Weekend slots only"],
-    highlight:false, badge:"Weekend Special", isGroup:true },
-];
 
-const faqs = [
-  { q:"Do I need prior Pilates experience?",
-    a:"Not at all — 70% of our members joined with zero experience. Every session is personally guided. Our instructors adapt the workout to exactly where you are, and you'll feel the difference from class one." },
-  { q:"What should I bring to a session?",
-    a:"Just yourself and comfortable workout attire. Grip socks are available to borrow. That's genuinely it — 200+ members started exactly the same way." },
-  { q:"How does the trial session work?",
-    a:"Book below, pay ₹1,000 at the studio. You'll experience a full 60-minute class with a senior instructor, plus a personalised feedback note after. Over 80% of trial students convert to memberships — we think you'll understand why." },
-  { q:"Can I freeze my membership?",
-    a:"Yes — up to 60 days per year with 3 days' notice. We believe life happens and your membership should flex with you. Our members consistently rate our flexibility as their #1 reason for staying." },
-  { q:"How small are the classes?",
-    a:"We keep our classes intentionally small — recommended by physiotherapy clinics across Pune specifically because of this. Instructors know your name, your history, and your form." },
-];
 
-const instructors = [
-  { name:"Diya Nambiar",  spec:"Reformer & Rehabilitation", photo:"/gallery/diya.jpeg",  years:"8 yrs experience", cert:"STOTT Pilates Certified" },
-  { name:"Manisha Kakde", spec:"Mat Pilates & Barre",       photo:"/gallery/manisha.jpeg", years:"6 yrs experience", cert:"Peak Pilates Certified" },
-  { name:"Rohit Shinde",  spec:"Power Pilates & Strength",  photo:"/gallery/rohit.jpeg",  years:"5 yrs experience", cert:"BASI Certified" },
-];
 
 // ─── Gallery items ────────────────────────────────────────────
 // Add your own photos/videos to /public/gallery/
@@ -700,9 +661,9 @@ const instructors = [
 // type: "image" or "video"
 const galleryItems = [
   { type:"image", src:"/gallery/1.jpeg", caption:"200+ Pune members transformed here",          tag:"Vigour Pilates Studio",  body:"Real people, real results. Every member who walks through our doors leaves a little stronger, a little taller, and a lot more confident." },
-  { type:"video", src:"/gallery/1.mp4",  caption:"This could be your session next week",        tag:"Reformer · Vigour Pilates", body:"Your first session is just one click away. Book a trial for ₹1,000 and experience what intentional movement feels like." },
+  { type:"video", src:"/gallery/1.mp4", poster:"/gallery/posters/1.jpg",  caption:"This could be your session next week",        tag:"Reformer · Vigour Pilates", body:"Your first session is just one click away. Book a trial for ₹1,000 and experience what intentional movement feels like." },
   { type:"image", src:"/gallery/2.jpeg", caption:"The body you want is closer than you think",  tag:"Vigour Pilates, Pune",   body:"Consistency is the only secret. Show up, move well, and your body will follow. Our instructors make sure every session counts." },
-  { type:"video", src:"/gallery/2.mp4",  caption:"What our members feel every morning",         tag:"At Vigour, Pune",        body:"Energy, clarity, and a body that moves without pain. That's what Vigour members wake up to — and it starts from session one." },
+  { type:"video", src:"/gallery/2.mp4", poster:"/gallery/posters/2.jpg",  caption:"What our members feel every morning",         tag:"At Vigour, Pune",        body:"Energy, clarity, and a body that moves without pain. That's what Vigour members wake up to — and it starts from session one." },
   { type:"image", src:"/gallery/3.jpeg", caption:"Posture that changes how the world sees you", tag:"Mobility & Posture",     body:"The way you carry yourself speaks before you do. Pilates rebuilds the foundations — spine, core, alignment — so you stand differently." },
   { type:"image", src:"/gallery/4.jpeg", caption:"Your transformation begins with one session", tag:"Book a Trial — ₹1,000",  body:"One hour. One decision. That's all it takes to start. Book your trial session today and see exactly what Vigour can do for your body." },
 ];
@@ -868,21 +829,14 @@ function GallerySection({ galleryItems, C }) {
                 boxShadow: "0 28px 72px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06)",
               }}
             >
+              {/* Blurred backdrop: decorative, and always a still image */}
+              <img src={item.poster || item.src} alt="" aria-hidden="true" loading="lazy" style={{
+                position:"absolute", inset:"-10%", width:"120%", height:"120%",
+                objectFit:"cover", filter:"blur(22px) brightness(0.32) saturate(1.3)",
+                transform:"scale(1.05)", pointerEvents:"none",
+              }}/>
               {item.type === "video" ? (
-                <video src={item.src} autoPlay muted loop playsInline preload="metadata" style={{
-                  position:"absolute", inset:"-10%", width:"120%", height:"120%",
-                  objectFit:"cover", filter:"blur(22px) brightness(0.32) saturate(1.3)",
-                  transform:"scale(1.05)", pointerEvents:"none",
-                }}/>
-              ) : (
-                <img src={item.src} alt="" loading="lazy" style={{
-                  position:"absolute", inset:"-10%", width:"120%", height:"120%",
-                  objectFit:"cover", filter:"blur(22px) brightness(0.32) saturate(1.3)",
-                  transform:"scale(1.05)", pointerEvents:"none",
-                }}/>
-              )}
-              {item.type === "video" ? (
-                <video src={item.src} autoPlay muted loop playsInline preload="metadata" style={{
+                <LazyVideo src={item.src} poster={item.poster} label={item.caption} style={{
                   position:"absolute", inset:0, width:"100%", height:"100%",
                   objectFit:"contain", objectPosition:"center",
                 }}/>
@@ -908,6 +862,27 @@ function GallerySection({ galleryItems, C }) {
   );
 }
 
+// Memoised so page re-renders can't interrupt the lazy quiz while it hydrates.
+const QuizSection = memo(function QuizSection() {
+  return (
+      <Suspense fallback={
+        <div id="quiz" style={{
+          background: `linear-gradient(160deg, ${C.forest} 0%, #0d1f10 40%, ${C.black} 100%)`,
+          minHeight: "600px", display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          <div style={{
+            width: 28, height: 28, borderRadius: "50%",
+            border: "2px solid rgba(255,255,255,0.15)", borderTopColor: C.gold,
+            animation: "quizSpin 0.8s linear infinite",
+          }}/>
+          <style dangerouslySetInnerHTML={{ __html: `@keyframes quizSpin { to { transform: rotate(360deg); } }` }} />
+        </div>
+      }>
+        <PilatesQuiz />
+      </Suspense>
+  );
+});
+
 // ─── MAIN ─────────────────────────────────────────────────────
 export default function LandingPage() {
   const containerRef = useRef(null);
@@ -916,12 +891,6 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq]         = useState(null);
   const [liveTestimonials, setLiveTestimonials] = useState(null);
   const [checkoutPlan, setCheckoutPlan] = useState(null);
-
-  // Realistic random social proof numbers — stable per session, random per visit
-  const socialProof = useState(() => ({
-    trialsThisMonth: Math.floor(Math.random() * 40) + 90,   // 90–130
-    spotsLeft:       Math.floor(Math.random() * 5)  + 4,    // 4–8
-  }))[0];
 
   // Real-time testimonials from Firestore (published only)
   useEffect(() => {
@@ -940,6 +909,14 @@ export default function LandingPage() {
       setLiveTestimonials(docs.length > 0 ? docs : null);
     }, () => setLiveTestimonials(null)); // fallback on error
     return () => unsub();
+  }, []);
+
+  // Arriving on /#trial from another page or an email: the pinned gallery adds
+  // height after load, so scroll again once the layout has settled.
+  useEffect(() => {
+    if (!window.location.hash) return;
+    const t = setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView(), 600);
+    return () => clearTimeout(t);
   }, []);
 
   const { scrollYProgress } = useScroll({ target: containerRef });
@@ -1018,11 +995,11 @@ export default function LandingPage() {
             "--nav-icon": navIcon,
           }}
         >
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .vg-nav-link { color: var(--nav-link); transition: color 160ms ease; }
             .vg-nav-link:hover { color: var(--nav-link-hover); }
             .vg-nav-quiz:hover { opacity: 0.65; }
-          `}</style>
+          ` }} />
           <GlassSurface
             width="100%" height="100%"
             borderRadius={NAV_RADIUS}
@@ -1057,12 +1034,11 @@ export default function LandingPage() {
               >
                 {["classes","pricing","testimonials","faq"].map(l=>(
                   <a key={l} href={`#${l}`}
-                    className="vg-nav-link font-body text-sm capitalize">{l}</a>
+                    className="vg-nav-link font-body text-sm capitalize">{l === "faq" ? "FAQ" : l}</a>
                 ))}
                 <motion.div style={{ width:"1px", height:"14px", background:"var(--nav-divider)" }}/>
                 <a href="#quiz" className="vg-nav-quiz font-body text-sm transition-opacity" style={{ color:"var(--nav-quiz)", fontWeight:600 }}>Quiz</a>
                 <a href="/compare" className="vg-nav-link font-body text-sm">Compare</a>
-                <a href="/terms" className="vg-nav-link font-body text-sm">Terms</a>
               </motion.div>
 
               {/* Right side: CTA + mobile hamburger */}
@@ -1079,6 +1055,7 @@ export default function LandingPage() {
 
                 <motion.button
                   onClick={()=>setNavOpen(!navOpen)}
+                  aria-label={navOpen ? "Close menu" : "Open menu"} aria-expanded={navOpen}
                   className="md:hidden p-2 rounded-xl"
                   style={{ color:"var(--nav-icon)" }}>
                   {navOpen ? <X size={19}/> : <Menu size={19}/>}
@@ -1100,14 +1077,11 @@ export default function LandingPage() {
             {["classes","pricing","testimonials","faq"].map(l=>(
               <a key={l} href={`#${l}`} onClick={()=>setNavOpen(false)}
                 className="block font-body py-3 capitalize border-b text-sm"
-                style={{ color:"rgba(255,255,255,0.75)", borderColor:"rgba(255,255,255,0.07)" }}>{l}</a>
+                style={{ color:"rgba(255,255,255,0.75)", borderColor:"rgba(255,255,255,0.07)" }}>{l === "faq" ? "FAQ" : l}</a>
             ))}
             <a href="/compare" onClick={()=>setNavOpen(false)}
               className="block font-body py-3 border-b text-sm"
               style={{ color:"rgba(255,255,255,0.75)", borderColor:"rgba(255,255,255,0.07)" }}>Compare</a>
-            <a href="/terms" onClick={()=>setNavOpen(false)}
-              className="block font-body py-3 border-b text-sm"
-              style={{ color:"rgba(255,255,255,0.75)", borderColor:"rgba(255,255,255,0.07)" }}>Terms</a>
             <a href="#quiz" onClick={()=>setNavOpen(false)}
               className="block font-body py-3 text-center rounded-xl text-sm font-medium mt-1"
               style={{ color:"#fff", background:"rgba(255,255,255,0.1)", border:"1px solid rgba(255,255,255,0.2)" }}>Take the Quiz</a>
@@ -1147,7 +1121,7 @@ export default function LandingPage() {
           <motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:0.8}}
             className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full mb-6 border"
             style={{borderColor:`rgba(30,128,194,0.4)`, background:`rgba(30,128,194,0.08)`}}>
-            <span className="font-body text-sm" style={{color:C.gold}}>⭐ 4.9/5</span>
+            <span className="font-body text-sm" style={{color:C.gold}}>⭐ {RATING}/5</span>
             <span className="hidden sm:inline" style={{width:"1px", height:"14px", background:"rgba(30,128,194,0.3)"}}/>
             <span className="hidden sm:inline font-body text-sm" style={{color:C.gold}}>Pune's most-loved Pilates studio</span>
             <span style={{width:"1px", height:"14px", background:"rgba(30,128,194,0.3)", display:"inline-block"}}/>
@@ -1171,13 +1145,12 @@ export default function LandingPage() {
             />
           </motion.div>
 
-          {/* Quote */}
-          <motion.p initial={{opacity:0,y:30}} animate={{opacity:1,y:0}} transition={{duration:0.9, delay:0.25}}
+          {/* Subheading */}
+          <motion.h2 initial={{opacity:0,y:30}} animate={{opacity:1,y:0}} transition={{duration:0.9, delay:0.25}}
             className="font-accent italic text-xl md:text-2xl mb-10 max-w-2xl leading-relaxed px-6"
-            style={{color:"rgba(255,255,255,0.55)"}}>
-            "Your body can stand almost anything.<br className="hidden sm:block"/>
-            It's your mind you have to convince."
-          </motion.p>
+            style={{color:"rgba(255,255,255,0.7)"}}>
+            A boutique Pilates studio in Pune. Small-group reformer, Cadillac and barre classes in NIBM.
+          </motion.h2>
 
           {/* CTAs */}
           <motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:0.8, delay:0.4}}
@@ -1197,14 +1170,6 @@ export default function LandingPage() {
           {/* Social proof pills */}
           <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.6}}
             className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-5 px-6">
-            <span className="font-body text-xs flex items-center gap-1.5" style={{color:"rgba(255,255,255,0.35)"}}>
-              <span style={{color:C.lime, fontSize:"10px"}}>●</span> {socialProof.trialsThisMonth} trials booked this month
-            </span>
-            <span className="hidden sm:inline" style={{color:"rgba(255,255,255,0.15)"}}>·</span>
-            <span className="font-body text-xs flex items-center gap-1.5" style={{color:"rgba(255,255,255,0.35)"}}>
-              <span style={{color:"#e87a4a", fontSize:"10px"}}>●</span> Only {socialProof.spotsLeft} trial spots left this week
-            </span>
-            <span className="hidden sm:inline" style={{color:"rgba(255,255,255,0.15)"}}>·</span>
             <span className="font-body text-xs" style={{color:"rgba(255,255,255,0.35)"}}>No commitment required</span>
           </motion.div>
 
@@ -1212,7 +1177,7 @@ export default function LandingPage() {
           <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.65}}
             className="flex flex-wrap justify-center gap-8 md:gap-16 mt-10 pt-8 border-t w-full px-6 max-w-2xl"
             style={{borderColor:"rgba(255,255,255,0.1)"}}>
-            {[["200+","Members"],["4","Expert trainers"],["4.9★","Rating"]].map(([v,l])=>(
+            {[["200+","Members"],[String(instructors.length),"Expert trainers"],[`${RATING}★`,"Google rating"]].map(([v,l])=>(
               <div key={l} className="text-center">
                 <p className="font-display text-3xl font-semibold" style={{color:C.gold}}>{v}</p>
                 <p className="font-body text-xs mt-1 tracking-wider uppercase" style={{color:"rgba(255,255,255,0.4)"}}>{l}</p>
@@ -1368,7 +1333,7 @@ export default function LandingPage() {
               {[1,2,3,4,5].map(i=>(
                 <Star key={i} size={15} style={{fill:C.gold, color:C.gold}}/>
               ))}
-              <span className="font-body text-sm ml-2" style={{color:"rgba(255,255,255,0.5)"}}>4.9 · 200+ reviews</span>
+              <span className="font-body text-sm ml-2" style={{color:"rgba(255,255,255,0.5)"}}>{RATING} on Google</span>
             </div>
             <span className="font-body text-xs px-3 py-1.5 rounded-full border" style={{borderColor:"rgba(157,194,48,0.3)", color:C.lime, whiteSpace:"nowrap"}}>
               ✓ Join 200+ Pune members
@@ -1376,7 +1341,7 @@ export default function LandingPage() {
           </div>
         </motion.div>
 
-        <style>{`
+        <style dangerouslySetInnerHTML={{ __html: `
           @keyframes scrollLeft  { from { transform: translateX(0) } to { transform: translateX(-50%) } }
           @keyframes scrollRight { from { transform: translateX(-50%) } to { transform: translateX(0) } }
           .scroll-left  { animation: scrollLeft  70s linear infinite; }
@@ -1385,7 +1350,7 @@ export default function LandingPage() {
             .scroll-track:hover .scroll-left,
             .scroll-track:hover .scroll-right { animation-play-state: paused; }
           }
-        `}</style>
+        ` }} />
 
         {/* Row 1 — scrolls left */}
         <div className="scroll-track relative mb-5 overflow-hidden"
@@ -1393,7 +1358,7 @@ export default function LandingPage() {
             maskImage:"linear-gradient(90deg,transparent 0%,black 8%,black 92%,transparent 100%)"}}>
           <div className="scroll-left flex gap-5 w-max">
             {[...(liveTestimonials || allTestimonials), ...(liveTestimonials || allTestimonials)].map((t,i) => (
-              <TestimonialCard key={`r1-${i}`} t={t} C={C}/>
+              <TestimonialCard key={`r1-${i}`} t={t} C={C} hidden={i >= (liveTestimonials || allTestimonials).length}/>
             ))}
           </div>
         </div>
@@ -1402,7 +1367,7 @@ export default function LandingPage() {
         <div className="scroll-track relative overflow-hidden"
           style={{WebkitMaskImage:"linear-gradient(90deg,transparent 0%,black 8%,black 92%,transparent 100%)",
             maskImage:"linear-gradient(90deg,transparent 0%,black 8%,black 92%,transparent 100%)"}}>
-          <div className="scroll-right flex gap-5 w-max">
+          <div className="scroll-right flex gap-5 w-max" aria-hidden="true">
             {[...(liveTestimonials || allTestimonials), ...(liveTestimonials || allTestimonials)].map((t,i) => (
               <TestimonialCard key={`r2-${i}`} t={t} C={C}/>
             ))}
@@ -1426,10 +1391,10 @@ export default function LandingPage() {
           {/* Video grid */}
           <div style={{display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:"12px", alignItems:"end"}}>
             {[
-              { src:"/gallery/t1.mp4", tall:true,  label:"Reformer Flow" },
-              { src:"/gallery/t2.mp4", tall:false, label:"Core & Restore" },
-              { src:"/gallery/t3.mp4", tall:false, label:"Barrel Ladder" },
-              { src:"/gallery/t4.mp4", tall:true,  label:"Cadillac Session" },
+              { src:"/gallery/t1.mp4", poster:"/gallery/posters/t1.jpg", tall:true,  label:"Reformer Flow" },
+              { src:"/gallery/t2.mp4", poster:"/gallery/posters/t2.jpg", tall:false, label:"Core & Restore" },
+              { src:"/gallery/t3.mp4", poster:"/gallery/posters/t3.jpg", tall:false, label:"Barrel Ladder" },
+              { src:"/gallery/t4.mp4", poster:"/gallery/posters/t4.jpg", tall:true,  label:"Cadillac Session" },
             ].map((v,i)=>(
               <motion.div key={i}
                 initial={{opacity:0, y:30}} whileInView={{opacity:1, y:0}}
@@ -1458,7 +1423,7 @@ export default function LandingPage() {
                 }}>
 
                 {/* Video — hover-to-play, so no need to fetch anything upfront */}
-                <video src={v.src} muted loop playsInline preload="none"
+                <video src={v.src} poster={v.poster} aria-label={v.label} muted loop playsInline preload="none"
                   style={{width:"100%",height:"100%",objectFit:"cover",display:"block",
                     transition:"opacity 0.4s ease"}}/>
 
@@ -1509,7 +1474,7 @@ export default function LandingPage() {
               Invest in your body
             </h2>
             <p className="font-body text-sm" style={{color:"rgba(255,255,255,0.35)"}}>
-              Start with a ₹1,000 trial — upgrade to membership when you're ready. No pressure.
+              Start with a ₹1,000 trial, then move to the 3-session Experience pack or a membership when you're ready.
             </p>
           </motion.div>
 
@@ -1581,7 +1546,7 @@ export default function LandingPage() {
                   )}
 
                   <button
-                    onClick={() => setCheckoutPlan(p)}
+                    onClick={() => { track("pricing_plan_click", { plan_name: p.name }); setCheckoutPlan(p); }}
                     className="block w-full text-center py-3.5 rounded-2xl font-body font-semibold text-sm transition-all duration-300 mt-auto cursor-pointer"
                     style={p.isElite
                       ? {background:"transparent", color:"rgba(201,164,106,0.85)", border:"1px solid rgba(201,164,106,0.3)"}
@@ -1600,7 +1565,7 @@ export default function LandingPage() {
           <motion.p initial={{opacity:0}} whileInView={{opacity:1}} viewport={{once:true}}
             className="text-center font-body text-xs mt-8"
             style={{color:"rgba(255,255,255,0.2)"}}>
-            All plans include access to all Pilates apparatus · No hidden fees · Validity: 3 months
+            All plans include access to all Pilates apparatus · No hidden fees · Validity is shown on each plan
           </motion.p>
         </div>
       </section>
@@ -1609,21 +1574,7 @@ export default function LandingPage() {
       {/* id="quiz" lives on the fallback too — several nav/CTA links point at
           href="#quiz", and they need a valid scroll target even before the
           lazy PilatesQuiz chunk has finished loading. */}
-      <Suspense fallback={
-        <div id="quiz" style={{
-          background: `linear-gradient(160deg, ${C.forest} 0%, #0d1f10 40%, ${C.black} 100%)`,
-          minHeight: "600px", display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <div style={{
-            width: 28, height: 28, borderRadius: "50%",
-            border: "2px solid rgba(255,255,255,0.15)", borderTopColor: C.gold,
-            animation: "quizSpin 0.8s linear infinite",
-          }}/>
-          <style>{`@keyframes quizSpin { to { transform: rotate(360deg); } }`}</style>
-        </div>
-      }>
-        <PilatesQuiz />
-      </Suspense>
+      <QuizSection />
 
       {/* ── FAQ ──────────────────────────────────── */}
       <section id="faq" className="py-28 px-6" style={{background:"#0d0d0d"}}>
@@ -1644,16 +1595,15 @@ export default function LandingPage() {
                 style={{borderColor: openFaq===i ? `rgba(30,128,194,0.4)` : "rgba(255,255,255,0.08)",
                   background: openFaq===i ? "rgba(30,128,194,0.05)" : "rgba(255,255,255,0.03)"}}
                 onClick={()=>setOpenFaq(openFaq===i?null:i)}>
-                <div className="flex items-center justify-between gap-4 p-6">
+                <div className="flex items-center justify-between gap-4 p-6" role="button" tabIndex={0} aria-expanded={openFaq===i}
+                  onKeyDown={e=>{ if (e.key==="Enter" || e.key===" ") { e.preventDefault(); setOpenFaq(openFaq===i?null:i); } }}>
                   <h3 className="font-body font-semibold text-sm md:text-base" style={{color:"rgba(255,255,255,0.9)"}}>{f.q}</h3>
                   <motion.div animate={{rotate:openFaq===i?45:0}} transition={{duration:0.2}}
                     className="text-xl flex-shrink-0 font-light" style={{color:C.gold}}>+</motion.div>
                 </div>
-                {openFaq===i && (
-                  <motion.div initial={{opacity:0}} animate={{opacity:1}} className="px-6 pb-6">
+                <div hidden={openFaq!==i} className="px-6 pb-6">
                     <p className="font-body text-sm leading-relaxed" style={{color:"rgba(255,255,255,0.65)"}}>{f.a}</p>
-                  </motion.div>
-                )}
+                </div>
               </motion.div>
             ))}
           </div>
@@ -1678,7 +1628,7 @@ export default function LandingPage() {
               One session. ₹1,000. Zero commitment.
             </p>
             <p className="font-body text-sm mt-2" style={{color:"rgba(255,255,255,0.3)"}}>
-              Recommended by physiotherapists · 80% of trial students become members
+              Recommended by physiotherapists
             </p>
 
             {/* Info pills */}
@@ -1695,14 +1645,6 @@ export default function LandingPage() {
               ))}
             </div>
             <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 mt-5">
-              <span className="font-body text-xs flex items-center gap-1.5" style={{color:"rgba(255,255,255,0.4)"}}>
-                <span style={{color:"#e87a4a", fontSize:"10px"}}>●</span> Only {socialProof.spotsLeft} trial spots left this week
-              </span>
-              <span className="hidden sm:inline" style={{color:"rgba(255,255,255,0.15)"}}>·</span>
-              <span className="font-body text-xs flex items-center gap-1.5" style={{color:"rgba(255,255,255,0.4)"}}>
-                <span style={{color:C.lime, fontSize:"10px"}}>●</span> {socialProof.trialsThisMonth} people booked this month
-              </span>
-              <span className="hidden sm:inline" style={{color:"rgba(255,255,255,0.15)"}}>·</span>
               <span className="font-body text-xs" style={{color:"rgba(255,255,255,0.4)"}}>Free welcome kit included</span>
             </div>
           </motion.div>
@@ -1724,7 +1666,7 @@ export default function LandingPage() {
             viewport={{once:true}} className="mb-12">
             <p className="font-body text-sm tracking-widest uppercase mb-3" style={{color:C.green}}>Find us</p>
             <h2 className="font-display font-semibold leading-none" style={{color:C.forest, fontSize:"clamp(2.5rem,6vw,4.5rem)"}}>
-              We're in <em style={{fontStyle:"italic", color:C.green}}>Pune</em>
+              We're in <em style={{fontStyle:"italic", color:C.green}}>NIBM, Pune</em>
             </h2>
           </motion.div>
 
@@ -1762,10 +1704,9 @@ export default function LandingPage() {
                   <div>
                     <p className="font-body font-semibold text-sm mb-1" style={{color:C.forest}}>Studio Address</p>
                     <p className="font-body text-sm leading-relaxed" style={{color:C.muted}}>
-                      Pune, Maharashtra<br/>
-                      <span className="text-xs">📍 Exact address shared on booking confirmation</span>
+                      {formatAddress()}
                     </p>
-                    <a href="https://share.google/nFWKDIzAMm9hc5J24"
+                    <a href={DIRECTIONS_URL} data-track="directions_click" data-location="find_us"
                       target="_blank" rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 mt-3 text-xs font-body font-semibold px-4 py-2 rounded-xl transition-all"
                       style={{background:C.forest, color:C.ivory, boxShadow:"0 4px 15px rgba(10,30,50,0.3)"}}>
@@ -1806,12 +1747,12 @@ export default function LandingPage() {
                 <p className="font-body text-sm mb-4" style={{color:"rgba(255,255,255,0.6)"}}>
                   Reach us on WhatsApp or give us a call before your trial.
                 </p>
-                <a href="tel:+917070211070"
+                <a href={`tel:${PHONE_E164}`}
                   className="flex items-center justify-center gap-2 font-body font-semibold text-sm py-3 rounded-xl mb-3 transition-all"
                   style={{background:"rgba(255,255,255,0.1)", color:C.ivory, border:"1px solid rgba(255,255,255,0.15)"}}>
-                  📞 +91 70702 11070
+                  📞 {PHONE_DISPLAY}
                 </a>
-                <a href="https://wa.me/917070211070" target="_blank" rel="noopener noreferrer"
+                <a href={whatsappLink()} target="_blank" rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 font-body font-semibold text-sm py-3 rounded-xl mb-3 transition-all"
                   style={{background:"rgba(37,211,102,0.15)", color:"#25d366", border:"1px solid rgba(37,211,102,0.25)"}}>
                   💬 WhatsApp us
@@ -1838,15 +1779,15 @@ export default function LandingPage() {
               Pune's most intimate premium Pilates studio. Precision, intention, transformation.
             </p>
             <p className="font-body text-xs mt-4" style={{color:"rgba(30,128,194,0.5)"}}>
-              📍 Pune, Maharashtra
+              📍 {formatAddress()}
             </p>
-            <a href="tel:+917070211070" className="font-body text-xs mt-1 block transition-colors"
+            <a href={`tel:${PHONE_E164}`} className="font-body text-xs mt-1 block transition-colors"
               style={{color:"rgba(255,255,255,0.35)"}}
               onMouseEnter={e=>e.target.style.color=C.gold}
               onMouseLeave={e=>e.target.style.color="rgba(255,255,255,0.35)"}>
-              📞 +91 70702 11070
+              📞 {PHONE_DISPLAY}
             </a>
-            <a href="https://wa.me/917070211070" target="_blank" rel="noopener noreferrer"
+            <a href={whatsappLink()} target="_blank" rel="noopener noreferrer"
               className="font-body text-xs mt-1 block transition-colors"
               style={{color:"rgba(255,255,255,0.35)"}}
               onMouseEnter={e=>e.target.style.color="#25d366"}
@@ -1855,28 +1796,21 @@ export default function LandingPage() {
             </a>
           </div>
 
-          <div className="grid grid-cols-2 gap-12">
-            <div>
-              <p className="font-body font-semibold text-sm mb-4" style={{color:C.white}}>Studio</p>
-              {["classes","pricing","faq"].map(l=>(
-                <a key={l} href={`#${l}`}
-                  className="block font-body text-sm mb-2.5 capitalize transition-colors"
-                  style={{color:"rgba(255,255,255,0.4)"}}
-                  onMouseEnter={e=>e.target.style.color=C.gold}
-                  onMouseLeave={e=>e.target.style.color="rgba(255,255,255,0.4)"}>{l}</a>
-              ))}
-            </div>
-            <div>
-              <p className="font-body font-semibold text-sm mb-4" style={{color:C.white}}>Studio</p>
-              <a href="#quiz" className="block font-body text-sm mb-2.5 transition-colors"
-                style={{color:"rgba(255,255,255,0.4)"}}
-                onMouseEnter={e=>e.target.style.color=C.gold}
-                onMouseLeave={e=>e.target.style.color="rgba(255,255,255,0.4)"}>Find My Class</a>
-              <a href="#trial" className="block font-body text-sm mb-2.5 transition-colors"
-                style={{color:"rgba(255,255,255,0.4)"}}
-                onMouseEnter={e=>e.target.style.color=C.gold}
-                onMouseLeave={e=>e.target.style.color="rgba(255,255,255,0.4)"}>Book trial</a>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-10">
+            {[
+              ["Studio", [["Classes","#classes"],["Pricing","#pricing"],["FAQ","#faq"],["Find My Class","#quiz"],["Book trial","#trial"]]],
+              ["Pilates for", landingPages.map(p => [p.navLabel, p.path])],
+              ["More", [["Pilates vs gym vs yoga","/compare"],["Google reviews",GOOGLE_REVIEWS_URL],["Instagram",INSTAGRAM_URL],["Terms","/terms"]]],
+            ].map(([title, links]) => (
+              <div key={title}>
+                <p className="font-body font-semibold text-sm mb-4" style={{color:C.white}}>{title}</p>
+                {links.filter(([,href]) => href).map(([label, href]) => (
+                  <a key={label} href={href}
+                    {...(href.startsWith("http") ? {target:"_blank", rel:"noopener noreferrer"} : {})}
+                    className="block font-body text-sm mb-2.5 text-white/40 hover:text-[#1E80C2] transition-colors">{label}</a>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -1893,6 +1827,7 @@ export default function LandingPage() {
 
       {/* ── Chatbot ──────────────────────────────────── */}
       <ChatBot />
+      <WhatsAppButton />
 
 
       {/* ── Quiz Nudge ───────────────────────────────── */}

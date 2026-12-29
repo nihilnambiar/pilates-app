@@ -1,29 +1,50 @@
-import crypto   from 'crypto';
 import { Resend } from 'resend';
+import { plans } from '../src/content/home.js';
+import { escapeHtml } from './_format.js';
+import { razorpay, validSignature } from './_razorpay.js';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
-  const {
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature,
-    name, email, phone,
-    planName, amount, sessions, perSession,
-  } = req.body;
-
-  // ── Verify HMAC signature ──────────────────────────────────────
-  const body     = `${razorpay_order_id}|${razorpay_payment_id}`;
-  const expected = crypto
-    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-    .update(body)
-    .digest('hex');
-
-  if (expected !== razorpay_signature) {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+  if (!validSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
     return res.status(400).json({ error: 'Payment verification failed' });
   }
+
+  // What was bought comes from the signed order, not from the request body.
+  let order;
+  try {
+    order = await razorpay(`/orders/${razorpay_order_id}`);
+  } catch (err) {
+    console.error('verify-payment order lookup:', err);
+    return res.status(502).json({ error: 'Could not confirm the payment. Please contact the studio.' });
+  }
+
+  if (order.notes?.type === 'trial_deposit') {
+    try {
+      const { db } = await import('./_firebaseAdmin.js');
+      await db.collection('trialBookings').doc(order.notes.bookingId).update({
+        paymentStatus: 'paid',
+        depositInr: order.amount / 100,
+        paymentId: razorpay_payment_id,
+      });
+      return res.status(200).json({ ok: true });
+    } catch (err) {
+      console.error('Deposit paid but booking not updated:', razorpay_payment_id, order.notes.bookingId, err);
+      return res.status(500).json({ error: 'Payment received, but the booking could not be updated.' });
+    }
+  }
+
+  const plan = plans.find((p) => p.name === order.notes?.planName);
+  if (!plan) return res.status(400).json({ error: 'Unknown plan' });
+  const planName = plan.name;
+  const sessions = plan.sub;
+  const amount   = order.amount / 100;
+  const email    = req.body.email;
+  const name     = escapeHtml(req.body.name);
+  const phone    = escapeHtml(req.body.phone);
 
   const firstName = name.trim().split(' ')[0];
   const amountFmt = Number(amount).toLocaleString('en-IN');
@@ -140,7 +161,7 @@ export default async function handler(req, res) {
   <p style="font-size:13px;color:#999;margin:0 0 24px;">via vigourpilates.com</p>
   <table style="border-collapse:collapse;font-size:14px;width:100%;max-width:380px;">
     <tr><td style="padding:8px 20px 8px 0;color:#999;white-space:nowrap;">Name</td><td style="padding:8px 0;color:#111;font-weight:600;">${name}</td></tr>
-    <tr><td style="padding:8px 20px 8px 0;color:#999;">Email</td><td style="padding:8px 0;color:#333;">${email}</td></tr>
+    <tr><td style="padding:8px 20px 8px 0;color:#999;">Email</td><td style="padding:8px 0;color:#333;">${escapeHtml(email)}</td></tr>
     <tr><td style="padding:8px 20px 8px 0;color:#999;">Phone</td><td style="padding:8px 0;color:#333;">${phone || '—'}</td></tr>
     <tr><td style="padding:8px 20px 8px 0;color:#999;">Plan</td><td style="padding:8px 0;color:#111;font-weight:600;">${planName} &nbsp;·&nbsp; ${sessions}</td></tr>
     <tr><td style="padding:8px 20px 8px 0;color:#999;">Amount</td><td style="padding:8px 0;color:#16a34a;font-weight:700;">₹${amountFmt}</td></tr>

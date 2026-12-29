@@ -1,10 +1,14 @@
-import { useState, useRef } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ArrowLeft, Sparkles, Mail, CheckCircle, ChevronRight } from "lucide-react";
 import Anthropic from "@anthropic-ai/sdk";
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } from "recharts";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../services/firebase";
+import { track } from "../../utils/analytics";
+import { normalizeIndianMobile, PHONE_ERROR } from "../../utils/phone";
+
+const PROGRESS_KEY = "vigour_quiz_progress";
 
 const C = {
   black:  "#0d0d0d",
@@ -181,24 +185,68 @@ Be warm, specific, encouraging. Use "you" not "they". No generic fluff.`,
   }
 }
 
-async function sendEmail(toEmail, toName, topClass, analysis, radarData) {
-  // Save to Firestore
-  try {
-    await addDoc(collection(db, "quizResults"), {
-      name: toName, email: toEmail, topClass,
-      analysis, radarData,
-      createdAt: serverTimestamp(),
-    });
-  } catch (e) { console.warn("Firestore save failed", e); }
+// Stored as soon as the visitor submits their number, before the result loads,
+// so someone who leaves at that point is still a lead.
+const saveLead = (contact, topClass, answers) =>
+  addDoc(collection(db, "quizResults"), {
+    ...contact, topClass,
+    answers: answers.map((a, i) => ({ question: QUESTIONS[i].q, answer: a?.label || "" })),
+    createdAt: serverTimestamp(),
+  });
 
-  // Send email via Vercel API
+// Alerts the studio, and emails the report when there is an email address.
+async function sendResult({ name, email, phone }, topClass, analysis, radarData) {
   const res = await fetch("/api/send-quiz-result", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: toName, email: toEmail, topClass, analysis, radarData }),
+    body: JSON.stringify({ name, email, phone, topClass, analysis, radarData }),
   });
-  if (!res.ok) throw new Error("Email send failed");
-  return true;
+  if (!res.ok) throw new Error("Result send failed");
+}
+
+// ── Contact step (between the last question and the result) ──
+function ContactStep({ onSubmit, onSkip }) {
+  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [error, setError] = useState("");
+
+  const submit = (e) => {
+    e.preventDefault();
+    const phone = normalizeIndianMobile(form.phone);
+    if (!form.name.trim()) return setError("Please enter your name.");
+    if (!phone) return setError(PHONE_ERROR);
+    onSubmit({ name: form.name.trim(), phone, email: form.email.trim() });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <h3 className="font-display font-semibold leading-snug"
+        style={{ color: C.white, fontSize: "clamp(1.5rem,3.5vw,2.2rem)" }}>
+        Your result is ready. Where should we reach you?
+      </h3>
+      {[
+        { key: "name",  label: "Name *",                     type: "text",  auto: "name",  ph: "Your name", required: true },
+        { key: "phone", label: "Mobile number (WhatsApp) *", type: "tel",   auto: "tel",   ph: "+91 98765 43210", required: true },
+        { key: "email", label: "Email (optional, to get the full report)", type: "email", auto: "email", ph: "you@example.com" },
+      ].map(f => (
+        <div key={f.key}>
+          <label htmlFor={`quiz-${f.key}`} className="block font-body text-sm mb-2" style={{ color: "rgba(255,255,255,0.6)" }}>{f.label}</label>
+          <input id={`quiz-${f.key}`} name={f.auto} type={f.type} autoComplete={f.auto} placeholder={f.ph} required={f.required}
+            value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+            className="w-full px-4 py-3 rounded-xl font-body text-sm outline-none border focus:border-[#1E80C2]"
+            style={{ background: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.12)", color: C.white }} />
+        </div>
+      ))}
+      {error && <p role="alert" className="font-body text-xs" style={{ color: "#e87a7a" }}>{error}</p>}
+      <button type="submit" className="flex items-center justify-center gap-2 w-full px-5 py-3.5 rounded-xl font-body font-semibold text-sm"
+        style={{ background: C.gold, color: C.black }}>
+        <Sparkles size={16} /> Show my result
+      </button>
+      <p className="font-body text-xs text-center" style={{ color: "rgba(255,255,255,0.45)" }}>
+        The studio may call or WhatsApp you about your result.{" "}
+        <button type="button" onClick={onSkip} className="underline">Skip and see my result</button>
+      </p>
+    </form>
+  );
 }
 
 // ── Question slide ────────────────────────────────────────────
@@ -250,12 +298,12 @@ function QuestionSlide({ q, index, total, selected, onSelect }) {
 }
 
 // ── Results view ─────────────────────────────────────────────
-function ResultsView({ topClass, analysis, radarData, onSendEmail }) {
+function ResultsView({ topClass, analysis, radarData, contact, emailed }) {
   const cls = CLASS_INFO[topClass];
-  const [name, setName]           = useState("");
-  const [email, setEmail]         = useState("");
+  const [name, setName]           = useState(contact?.name || "");
+  const [email, setEmail]         = useState(contact?.email || "");
   const [sending, setSending]     = useState(false);
-  const [sent, setSent]           = useState(false);
+  const [sent, setSent]           = useState(emailed);
   const [emailError, setEmailError] = useState("");
 
   const handleSend = async () => {
@@ -264,7 +312,10 @@ function ResultsView({ topClass, analysis, radarData, onSendEmail }) {
     setSending(true);
     setEmailError("");
     try {
-      await sendEmail(email, name, topClass, analysis, radarData);
+      const details = { name, email, phone: contact?.phone || "" };
+      addDoc(collection(db, "quizResults"), { ...details, topClass, analysis, radarData, createdAt: serverTimestamp() })
+        .catch(e => console.warn("Firestore save failed", e));
+      await sendResult(details, topClass, analysis, radarData);
       setSent(true);
     } catch {
       setEmailError("Could not send email. Please screenshot your results!");
@@ -390,40 +441,63 @@ export default function PilatesQuiz() {
   const [analysis,  setAnalysis]  = useState("");
   const [topClass,  setTopClass]  = useState("reformer");
   const [radarData, setRadarData] = useState([]);
-  const [phase,     setPhase]     = useState("quiz");       // "quiz" | "analyzing" | "results"
-  const [error,     setError]     = useState("");
+  const [phase,     setPhase]     = useState("quiz");       // "quiz" | "contact" | "analyzing" | "results"
+  const [contact,   setContact]   = useState(null);
+  const [emailed,   setEmailed]   = useState(false);
+
+  // Pick up where a returning visitor left off
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+      if (saved?.answers?.length === QUESTIONS.length && saved.current < QUESTIONS.length) {
+        setAnswers(saved.answers);
+        setCurrent(saved.current);
+      }
+    } catch (_) {}
+  }, []);
 
   const progress = ((current) / QUESTIONS.length) * 100;
 
   const selectAnswer = (opt) => {
     const next = [...answers];
     next[current] = opt;
+    if (!answers.some(Boolean)) track("quiz_start");
     setAnswers(next);
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ answers: next, current })); } catch (_) {}
   };
 
-  const goNext = async () => {
-    if (current < QUESTIONS.length - 1) {
-      setCurrent(c => c + 1);
-      return;
-    }
-    // Last question — run analysis
+  const goNext = () => {
+    if (current < QUESTIONS.length - 1) setCurrent(c => c + 1);
+    else setPhase("contact");
+  };
+
+  const showResult = async (details) => {
+    track("quiz_complete", { contact_given: Boolean(details) });
+    try { localStorage.removeItem(PROGRESS_KEY); } catch (_) {}
+    setContact(details);
     setPhase("analyzing");
     const scores  = scoreAnswers(answers);
     const top     = getTopClass(scores);
     const radar   = buildRadarData(scores);
     setTopClass(top);
     setRadarData(radar);
+    if (details) saveLead(details, top, answers).catch(e => console.warn("Lead save failed", e));
 
     let accumulated = "";
-    setError("");
     try {
       await streamAnalysis(answers, top, (chunk) => {
         accumulated += chunk;
         setAnalysis(accumulated);
       });
     } catch (e) {
-      setAnalysis(`Based on your answers, ${CLASS_INFO[top].name} is your ideal starting point at Vigour. ${CLASS_INFO[top].desc}`);
-      setError("");
+      accumulated = `Based on your answers, ${CLASS_INFO[top].name} is your ideal starting point at Vigour. ${CLASS_INFO[top].desc}`;
+      setAnalysis(accumulated);
+    }
+    if (details) {
+      try {
+        await sendResult(details, top, accumulated, radar);
+        setEmailed(Boolean(details.email));
+      } catch (e) { console.warn("Result send failed", e); }
     }
     setPhase("results");
 
@@ -447,7 +521,8 @@ export default function PilatesQuiz() {
     setAnswers(Array(10).fill(null));
     setAnalysis("");
     setPhase("quiz");
-    setError("");
+    setContact(null);
+    setEmailed(false);
   };
 
   return (
@@ -479,10 +554,10 @@ export default function PilatesQuiz() {
             Find your<br /><em style={{ fontStyle: "italic", color: C.gold }}>perfect class</em>
           </h2>
           <p className="font-body text-sm mt-4" style={{ color: "rgba(255,255,255,0.4)" }}>
-            10 questions · 2 minutes · AI-powered analysis sent to your inbox
+            10 questions · 2 minutes · Your result on screen, with an optional email copy
           </p>
           <p className="font-body text-xs mt-2" style={{color:"rgba(157,194,48,0.6)"}}>
-            ✓ Taken by 200+ Vigour members · Results include personalised class recommendation + 30-day plan
+            ✓ Includes a personalised class recommendation
           </p>
         </motion.div>
 
@@ -544,6 +619,8 @@ export default function PilatesQuiz() {
             </>
           )}
 
+          {phase === "contact" && <ContactStep onSubmit={showResult} onSkip={() => showResult(null)} />}
+
           {phase === "analyzing" && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
               className="py-16 flex flex-col items-center gap-6 text-center">
@@ -572,7 +649,8 @@ export default function PilatesQuiz() {
                 topClass={topClass}
                 analysis={analysis}
                 radarData={radarData}
-                onSendEmail={() => {}}
+                contact={contact}
+                emailed={emailed}
               />
               <button onClick={restart}
                 className="mt-6 font-body text-xs transition-colors"

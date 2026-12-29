@@ -1,0 +1,29 @@
+// All tracking goes through Google Tag Manager. GA4 and the Meta Pixel are tags
+// inside the GTM container (see docs/launch-setup.md), so there is one ID here.
+const GTM_ID = import.meta.env.VITE_GTM_ID;
+
+export function track(event, params = {}) {
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ event, ...params });
+}
+
+export function initAnalytics() {
+  // One listener covers every WhatsApp, phone and directions link on the site.
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href');
+    const location = link.dataset.location || 'page';
+    if (link.dataset.track) track(link.dataset.track, { link_location: location });
+    else if (href.startsWith('https://wa.me/')) track('whatsapp_click', { link_location: location });
+    else if (href.startsWith('tel:')) track('call_click', { link_location: location });
+  }, { capture: true });
+
+  if (!GTM_ID) return;
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_ID)}`;
+  document.head.appendChild(s);
+}

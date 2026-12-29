@@ -103,7 +103,7 @@ export default function QuizResultsAdmin() {
       ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl p-16 text-center border border-[#f0ebe4]">
           <p className="font-display text-xl text-[#2d2420] mb-2">No quiz results yet</p>
-          <p className="font-body text-sm text-[#6b6b5e]">Results appear here when visitors complete the quiz and enter their email.</p>
+          <p className="font-body text-sm text-[#6b6b5e]">Results appear here when visitors finish the quiz questions and leave their number.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -124,7 +124,10 @@ export default function QuizResultsAdmin() {
                       <p className="font-body font-semibold text-[#2d2420]">{r.name || '—'}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <Mail size={12} className="text-[#6b6b5e]" />
-                        <a href={`mailto:${r.email}`} className="font-body text-xs text-[#6b6b5e] hover:text-[#2d2420]">{r.email}</a>
+                        {r.email
+                          ? <a href={`mailto:${r.email}`} className="font-body text-xs text-[#6b6b5e] hover:text-[#2d2420]">{r.email}</a>
+                          : <span className="font-body text-xs text-[#6b6b5e]">—</span>}
+                        {r.phone && <a href={`tel:+91${r.phone}`} className="font-body text-xs text-[#6b6b5e] hover:text-[#2d2420]">· +91 {r.phone}</a>}
                       </div>
                     </div>
                   </div>

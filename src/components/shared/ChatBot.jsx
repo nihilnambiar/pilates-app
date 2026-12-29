@@ -79,10 +79,10 @@ PACKAGES (all include: all apparatus, trainer-guided, priority booking)
 - Standard: ₹10,000 / 12 sessions
 - Best Value: ₹16,000 / 22 sessions — most popular choice
 - Elite: ₹22,000 / 32 sessions — our most premium plan. Includes: personalised progress tracking, nutrition guidance & support, priority booking & flexibility, direct trainer access, and bonus session benefits
-- Family Takeover: ₹499/person (max 8 people) — weekend only, exclusive studio access with dedicated instructor. Perfect for families and friend groups.
+- Family Takeover: ₹599/person (max 8 people) — weekend only, exclusive studio access with dedicated instructor. Perfect for families and friend groups.
 
 TRIAL SESSION
-₹1,000 paid at the studio (no online payment). Full 60-min session with a senior instructor. Book via the "Book Trial" button or the form at the bottom of the page. We'll confirm within 24 hours.
+₹1,000 paid at the studio (no online payment). Full 60-min session with a senior instructor. Book via the "Book Trial" button or the form at the bottom of the page. The slot is booked as soon as the form is submitted; phone number required, email optional.
 
 FAQs
 - No prior experience needed — instructors fully adapt to where you are

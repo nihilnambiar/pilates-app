@@ -1,5 +1,6 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { TRIAL_SLOTS, TRIAL_CAPACITY } from '../src/config/trial.js';
 
 if (!getApps().length) {
   initializeApp({
@@ -9,9 +10,7 @@ if (!getApps().length) {
 
 export const db = getFirestore();
 
-// Trial slots: Mon–Sat mornings, 3 people per batch
-export const TRIAL_SLOTS = ['8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM'];
-export const TRIAL_CAPACITY = 3;
+export { TRIAL_SLOTS, TRIAL_CAPACITY };
 
 export async function getTrialAvailability(date) {
   const counts = {};

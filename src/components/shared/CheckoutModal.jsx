@@ -1,18 +1,9 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Lock, CheckCircle, ChevronRight, AlertCircle } from "lucide-react";
-
-// Load Razorpay script once
-function loadRazorpay() {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload  = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-}
+import { loadRazorpay } from "../../utils/razorpay";
+import { normalizeIndianMobile, PHONE_ERROR } from "../../utils/phone";
+import { whatsappLink } from "../../config/site";
 
 const ACCENT = {
   highlight: { bg: "linear-gradient(135deg,#0a1e32 0%,#1E80C2 100%)", ring: "#1E80C2", btn: "#1E80C2", btnText: "#0d0d0d" },
@@ -46,7 +37,7 @@ export default function CheckoutModal({ plan, onClose }) {
   const validate = () => {
     if (!form.name.trim())  return "Please enter your name.";
     if (!form.email.trim() || !form.email.includes("@")) return "Please enter a valid email.";
-    if (!form.phone.trim() || form.phone.replace(/\D/g,"").length < 10) return "Please enter a valid 10-digit phone number.";
+    if (!normalizeIndianMobile(form.phone)) return PHONE_ERROR;
     return null;
   };
 
@@ -61,7 +52,7 @@ export default function CheckoutModal({ plan, onClose }) {
       const orderRes = await fetch("/api/create-razorpay-order", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: plan.amount, planName: plan.name }),
+        body: JSON.stringify({ planName: plan.name }),
       });
       const orderData = await orderRes.json();
       if (!orderRes.ok) throw new Error(orderData.error || "Could not create payment order.");
@@ -100,10 +91,6 @@ export default function CheckoutModal({ plan, onClose }) {
                   name:       form.name,
                   email:      form.email,
                   phone:      form.phone,
-                  planName:   plan.name,
-                  amount:     plan.amount,
-                  sessions:   plan.sub,
-                  perSession: plan.perClass,
                 }),
               });
               if (!verifyRes.ok) throw new Error("Payment verification failed.");
@@ -238,15 +225,18 @@ export default function CheckoutModal({ plan, onClose }) {
                 </p>
 
                 {[
-                  { key: "name",  label: "Full Name",    type: "text",  placeholder: "Your name" },
-                  { key: "email", label: "Email Address", type: "email", placeholder: "email@example.com" },
-                  { key: "phone", label: "Phone Number",  type: "tel",   placeholder: "10-digit mobile number" },
+                  { key: "name",  label: "Full Name",    type: "text",  autoComplete: "name", placeholder: "Your name" },
+                  { key: "email", label: "Email Address", type: "email", autoComplete: "email", placeholder: "email@example.com" },
+                  { key: "phone", label: "Phone Number",  type: "tel",   autoComplete: "tel", placeholder: "10-digit mobile number" },
                 ].map(f => (
                   <div key={f.key}>
-                    <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.4)", fontFamily: "Arial,sans-serif", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6 }}>
+                    <label htmlFor={`checkout-${f.key}`} style={{ display: "block", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.4)", fontFamily: "Arial,sans-serif", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6 }}>
                       {f.label}
                     </label>
                     <input
+                      id={`checkout-${f.key}`}
+                      name={f.key}
+                      autoComplete={f.autoComplete}
                       type={f.type}
                       value={form[f.key]}
                       placeholder={f.placeholder}
@@ -292,6 +282,13 @@ export default function CheckoutModal({ plan, onClose }) {
                   Pay {plan.price}
                   <ChevronRight size={16} strokeWidth={2.5}/>
                 </button>
+
+                <a href={whatsappLink(`Hi, I’m interested in the ${plan.name} plan (${plan.sub}, ${plan.price}) at Vigour Pilates`)}
+                  target="_blank" rel="noopener noreferrer" data-location="pricing_plan"
+                  className="block text-center py-3 rounded-2xl font-body font-semibold text-sm"
+                  style={{ color: "#25d366", border: "1px solid rgba(37,211,102,0.3)" }}>
+                  Ask about this plan on WhatsApp
+                </a>
 
                 {/* Trust line */}
                 <div className="flex items-center justify-center gap-2 pt-1">

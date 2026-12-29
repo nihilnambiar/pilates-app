@@ -1,23 +1,21 @@
-import { db, TRIAL_SLOTS, TRIAL_CAPACITY } from './_firebaseAdmin.js';
+import { db, TRIAL_CAPACITY } from './_firebaseAdmin.js';
 import { FieldValue } from 'firebase-admin/firestore';
+import { validateTrial } from './_validateTrial.js';
+import { sendTrialEmails } from './_trialEmails.js';
+import { sendTrialConfirmation, sendStudioAlert } from './_whatsapp.js';
+import { trialDepositInr } from './_razorpay.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { name, email, phone, date, time, message } = req.body || {};
-  if (!name || !email || !date || !time) {
-    return res.status(400).json({ error: 'Missing required fields' });
-  }
-  if (!TRIAL_SLOTS.includes(time)) {
-    return res.status(400).json({ error: 'Invalid time slot' });
-  }
-  const day = new Date(date + 'T00:00:00').getDay();
-  if (day === 0) return res.status(400).json({ error: 'Studio is closed on Sundays' });
+  const { booking, error } = validateTrial(req.body);
+  if (error) return res.status(400).json({ error });
+  const { name, email, phone, date, time, message } = booking;
+
+  const trialRef = db.collection('trialBookings').doc();
+  const studioRef = db.collection('studio_bookings').doc();
 
   try {
-    const trialRef = db.collection('trialBookings').doc();
-    const studioRef = db.collection('studio_bookings').doc();
-
     await db.runTransaction(async (tx) => {
       const [studioSnap, trialSnap] = await Promise.all([
         tx.get(db.collection('studio_bookings').where('date', '==', date).where('time', '==', time).where('status', '==', 'confirmed')),
@@ -32,9 +30,9 @@ export default async function handler(req, res) {
       }
 
       tx.set(trialRef, {
-        name, email, phone: phone || '', date, time,
-        message: message || '',
+        name, email, phone, date, time, message,
         status: 'pending',
+        paymentStatus: 'unpaid',
         createdAt: FieldValue.serverTimestamp(),
       });
 
@@ -46,13 +44,26 @@ export default async function handler(req, res) {
         createdAt: FieldValue.serverTimestamp(),
       });
     });
-
-    res.status(200).json({ success: true });
   } catch (err) {
     if (err.message === 'SLOT_FULL') {
       return res.status(409).json({ error: 'This slot just filled up. Please pick another time.' });
     }
     console.error('book-trial error:', err);
-    res.status(500).json({ error: 'Booking failed. Please try again.' });
+    return res.status(500).json({ error: 'Booking failed. Please try again.' });
   }
+
+  // The booking is saved; a failed message must not turn it into an error.
+  const [whatsapp, studio] = await Promise.allSettled([
+    sendTrialConfirmation(booking),
+    sendStudioAlert(booking),
+    sendTrialEmails(booking),
+  ]);
+  for (const r of [whatsapp, studio]) if (r.status === 'rejected') console.error(r.reason);
+
+  res.status(200).json({
+    success: true,
+    bookingId: trialRef.id,
+    whatsappSent: whatsapp.value?.sent === true,
+    depositInr: trialDepositInr(),
+  });
 }

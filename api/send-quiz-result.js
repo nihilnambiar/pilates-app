@@ -1,4 +1,6 @@
 import { Resend } from 'resend';
+import { escapeHtml } from './_format.js';
+import { normalizeIndianMobile } from '../src/utils/phone.js';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -13,8 +15,12 @@ const CLASS_INFO = {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { name, email, topClass, analysis, radarData } = req.body;
-  if (!email || !name || !topClass) return res.status(400).json({ error: 'Missing fields' });
+  // Email is optional: a quiz lead with only a phone number still alerts the studio.
+  const { email, topClass, radarData } = req.body || {};
+  const name = escapeHtml(req.body?.name);
+  const analysis = escapeHtml(req.body?.analysis);
+  const phone = normalizeIndianMobile(req.body?.phone);
+  if (!name || !topClass || (!email && !phone)) return res.status(400).json({ error: 'Missing fields' });
 
   const cls = CLASS_INFO[topClass] || CLASS_INFO.reformer;
   const firstName = name.split(' ')[0];
@@ -29,13 +35,13 @@ export default async function handler(req, res) {
 
   const scoresHtml = (radarData || []).map(r => `
     <tr>
-      <td style="padding:8px 0;font-family:Arial,sans-serif;font-size:14px;color:#555;width:40%;">${r.subject}</td>
+      <td style="padding:8px 0;font-family:Arial,sans-serif;font-size:14px;color:#555;width:40%;">${escapeHtml(r.subject)}</td>
       <td style="padding:8px 0;">
         <div style="background:#ece8e0;border-radius:4px;overflow:hidden;height:6px;">
-          <div style="width:${r.value}%;height:6px;background:${cls.color};border-radius:4px;"></div>
+          <div style="width:${Number(r.value) || 0}%;height:6px;background:${cls.color};border-radius:4px;"></div>
         </div>
       </td>
-      <td style="padding:8px 0 8px 12px;font-family:Arial,sans-serif;font-size:13px;color:#888;width:32px;">${r.value}%</td>
+      <td style="padding:8px 0 8px 12px;font-family:Arial,sans-serif;font-size:13px;color:#888;width:32px;">${Number(r.value) || 0}%</td>
     </tr>`).join('');
 
   const html = `<!DOCTYPE html>
@@ -104,11 +110,11 @@ export default async function handler(req, res) {
 
   const text = `Hi ${firstName},\n\nHere's what your quiz results say about you.\n\nYour best match: ${cls.name} ${cls.emoji}\n\n${analysisText}\n\nWant to experience it? Book a trial session for ₹1,000 at vigourpilates.com/#trial\n\nAny questions — just reply to this email.\n\nWarmly,\nThe Vigour Team\nVigour Pilates Studio, Pune\nvigourpilates.com | +91 70702 11070`;
 
-  const adminHtml = `<p>New quiz result</p><table><tr><td>Name</td><td>${name}</td></tr><tr><td>Email</td><td>${email}</td></tr><tr><td>Top class</td><td>${cls.name} ${cls.emoji}</td></tr></table>`;
+  const adminHtml = `<p>New quiz result</p><table><tr><td>Name</td><td>${name}</td></tr><tr><td>Phone</td><td>${phone ? `+91 ${phone}` : '—'}</td></tr><tr><td>Email</td><td>${escapeHtml(email) || '—'}</td></tr><tr><td>Top class</td><td>${cls.name} ${cls.emoji}</td></tr></table>`;
 
   try {
     await Promise.allSettled([
-      resend.emails.send({
+      email && resend.emails.send({
         from: 'Vigour Pilates Studio <hello@vigourpilates.com>',
         to: email,
         subject: `${firstName}, your quiz result is here — ${cls.name} is your match`,

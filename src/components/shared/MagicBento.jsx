@@ -19,7 +19,7 @@ const cardData = [
   {
     color: '#0c1e30',
     title: 'Back Pain Relief',
-    description: '9 out of 10 members with chronic back pain report lasting relief within 8 sessions. We work with your spine, not against it — decompressing, strengthening, and realigning.',
+    description: 'Low-impact, guided work for the muscles that support your spine. Tell us about your back before you start and your instructor will adapt every movement to it.',
     label: '02',
     emoji: '🦴',
     tags: ['Core & Restore', 'Physio-approved'],
@@ -46,7 +46,7 @@ const cardData = [
   {
     color: '#0c1e30',
     title: 'PCOD / PCOS Management',
-    description: 'Pilates is one of the most recommended low-impact exercises for hormonal balance — improving insulin sensitivity, reducing inflammation, and supporting cycle regulation.',
+    description: 'Regular exercise is a core part of managing PCOD / PCOS alongside your doctor’s advice. Our low-impact strength sessions are a sustainable way to keep it up.',
     label: '05',
     emoji: '🌸',
     tags: ['Core & Restore', 'Hormone-friendly'],
@@ -316,7 +316,7 @@ const MagicBento = ({
 
   return (
     <>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .bento-section {
           --glow-x: 50%; --glow-y: 50%; --glow-intensity: 0; --glow-radius: 200px;
           --glow-color: ${glowColor};
@@ -361,7 +361,7 @@ const MagicBento = ({
           -webkit-line-clamp: 2;
           overflow: hidden;
         }
-      `}</style>
+      ` }} />
 
       {enableSpotlight && (
         <GlobalSpotlight gridRef={gridRef} disableAnimations={shouldDisableAnimations} enabled={enableSpotlight} spotlightRadius={spotlightRadius} glowColor={glowColor} />

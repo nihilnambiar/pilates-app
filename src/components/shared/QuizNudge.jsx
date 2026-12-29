@@ -57,7 +57,10 @@ export default function QuizNudge() {
         // Also don't stack on top of another popup (e.g. the festive offer)
         // that currently has the floor — keep checking until it's free.
         if (quizInView) return;
-        if (!claimPopupSlot()) {
+        // Never interrupt someone who is booking a trial.
+        const trial = document.getElementById("trial")?.getBoundingClientRect();
+        const booking = trial && trial.top < window.innerHeight && trial.bottom > 0;
+        if (booking || !claimPopupSlot()) {
           timer = setTimeout(tick, 400);
           return;
         }

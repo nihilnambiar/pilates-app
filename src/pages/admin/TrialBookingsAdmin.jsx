@@ -130,13 +130,19 @@ export default function TrialBookingsAdmin() {
                             ${cfg.bg} ${cfg.text} ${cfg.border}`}>
                             {cfg.label}
                           </span>
+                          {b.paymentStatus && (
+                            <span className={`inline-block text-xs font-body font-medium px-2.5 py-0.5 rounded-full border mt-0.5 ml-1.5
+                              ${b.paymentStatus === 'paid' ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-50 text-gray-600 border-gray-200'}`}>
+                              {b.paymentStatus === 'paid' ? `Deposit paid ₹${b.depositInr}` : 'Unpaid'}
+                            </span>
+                          )}
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div className="flex items-center gap-2 text-sm font-body text-[#6b6b5e]">
                           <Mail size={14} className="flex-shrink-0 text-[#c9a84c]" />
-                          <a href={`mailto:${b.email}`} className="hover:text-[#2d2420] transition-colors truncate">{b.email || '—'}</a>
+                          {b.email ? <a href={`mailto:${b.email}`} className="hover:text-[#2d2420] transition-colors truncate">{b.email}</a> : <span>—</span>}
                         </div>
                         <div className="flex items-center gap-2 text-sm font-body text-[#6b6b5e]">
                           <Phone size={14} className="flex-shrink-0 text-[#c9a84c]" />
