@@ -22,8 +22,20 @@ service cloud.firestore {
     // ─── Users ──────────────────────────────────────────
     match /users/{userId} {
       allow read: if isAuth();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) || isAdmin();
+      // New accounts always start as an ordinary Basic member.
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'user'
+        && request.resource.data.membershipPlan == 'Basic'
+        && request.resource.data.membershipStatus == 'active'
+        && request.resource.data.streak == 0
+        && request.resource.data.totalAttended == 0;
+      // Members may edit only their profile details. Role, membership and
+      // attendance can be changed only by an admin.
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'bio', 'avatarUrl', 'updatedAt'])
+      );
       allow delete: if isAdmin();
     }
 
