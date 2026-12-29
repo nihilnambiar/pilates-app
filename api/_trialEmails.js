@@ -93,6 +93,7 @@ export async function sendTrialEmails(booking) {
   ${phone ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Phone</td><td style="color:#111;">${phone}</td></tr>` : ''}
   ${preferredDate ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Date</td><td style="color:#111;">${preferredDate}</td></tr>` : ''}
   ${time ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Time</td><td style="color:#111;font-weight:600;">${time}</td></tr>` : ''}
+  ${booking.plan ? `<tr><td style="padding:6px 16px 6px 0;color:#888;">Selected plan</td><td style="color:#111;font-weight:600;">${escapeHtml(booking.plan)}</td></tr>` : ''}
   ${message ? `<tr><td style="padding:6px 16px 6px 0;color:#888;vertical-align:top;">Note</td><td style="color:#555;font-style:italic;">"${message}"</td></tr>` : ''}
 </table>
 <p style="font-size:12px;color:#bbb;margin-top:20px;"><a href="https://vigourpilates.com/admin/trials" style="color:#c9a84c;">View in admin panel →</a></p>

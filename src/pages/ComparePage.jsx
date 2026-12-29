@@ -127,7 +127,7 @@ export default function ComparePage() {
       <div style={{ background: "#fff", borderBottom: "1px solid #e8e3dc", padding: "14px 24px", position: "sticky", top: 0, zIndex: 50 }}>
         <div style={{ maxWidth: "1100px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <Link to="/">
-            <img src="/logop.png" alt="Vigour Pilates Studio" style={{ height: "30px", objectFit: "contain" }} />
+            <img src="/logo-small.png" alt="Vigour Pilates Studio" style={{ height: "30px", objectFit: "contain" }} />
           </Link>
           <Link to="/" style={{ fontFamily: BODY, fontSize: "13px", fontWeight: 500, color: "#888", textDecoration: "none" }}>
             ← Back to home

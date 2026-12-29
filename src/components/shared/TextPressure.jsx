@@ -104,7 +104,18 @@ const TextPressure = ({
 
   useEffect(() => {
     let rafId;
+    let settled = 0;     // frames in a row with nothing to change
+    let onScreen = true;
+
+    // Stop once the letters have settled or the headline is off screen, and start
+    // again on any movement. Otherwise this measures every letter on every frame.
+    const wake = () => {
+      settled = 0;
+      if (!rafId && onScreen) rafId = requestAnimationFrame(animate);
+    };
     const animate = () => {
+      rafId = 0;
+      let changed = false;
       mouseRef.current.x += (cursorRef.current.x - mouseRef.current.x) / 15;
       mouseRef.current.y += (cursorRef.current.y - mouseRef.current.y) / 15;
 
@@ -130,14 +141,26 @@ const TextPressure = ({
 
         updates.forEach(u => {
           if (!u) return;
-          if (u.span.style.fontVariationSettings !== u.fvs) u.span.style.fontVariationSettings = u.fvs;
+          if (u.span.style.fontVariationSettings !== u.fvs) { u.span.style.fontVariationSettings = u.fvs; changed = true; }
           if (alpha && u.span.style.opacity !== u.alphaVal) u.span.style.opacity = u.alphaVal;
         });
       }
-      rafId = requestAnimationFrame(animate);
+      settled = changed ? 0 : settled + 1;
+      if (settled < 30 && onScreen) rafId = requestAnimationFrame(animate);
     };
-    animate();
-    return () => cancelAnimationFrame(rafId);
+
+    const events = ['mousemove', 'touchmove', 'scroll', 'resize'];
+    events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    const visibility = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; wake(); });
+    visibility.observe(containerRef.current);
+    const size = new ResizeObserver(wake); // the font loading or resizing moves the letters
+    size.observe(titleRef.current);
+    return () => {
+      cancelAnimationFrame(rafId);
+      events.forEach((e) => window.removeEventListener(e, wake));
+      visibility.disconnect();
+      size.disconnect();
+    };
   }, [width, weight, italic, alpha]);
 
   const styleEl = useMemo(() => (

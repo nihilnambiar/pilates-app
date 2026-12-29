@@ -1,12 +1,12 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ArrowLeft, Sparkles, Mail, CheckCircle, ChevronRight } from "lucide-react";
-import Anthropic from "@anthropic-ai/sdk";
-import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } from "recharts";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../../services/firebase";
 import { track } from "../../utils/analytics";
 import { normalizeIndianMobile, PHONE_ERROR } from "../../utils/phone";
+
+// Loaded only when needed: neither is used until the quiz is finished.
+const ResultRadar = lazy(() => import("./ResultRadar"));
+const saveQuizResult = (data) => import("../../services/firestore").then((m) => m.saveQuizResult(data));
 
 const PROGRESS_KEY = "vigour_quiz_progress";
 
@@ -157,41 +157,12 @@ function buildRadarData(scores) {
   ];
 }
 
-async function streamAnalysis(answers, topClass, onChunk) {
-  const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("Missing VITE_ANTHROPIC_API_KEY");
-
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-
-  const summary = QUESTIONS.map((q, i) => `Q${i + 1}. ${q.q}\n→ ${answers[i]?.label || "—"}`).join("\n");
-
-  const stream = await client.messages.stream({
-    model: "claude-haiku-4-5",
-    max_tokens: 600,
-    system: `You are a warm, expert Pilates instructor at Vigour Pilates Studio in Pune.
-Write a short, personal assessment for a new student based on their quiz answers.
-Structure it in exactly 3 sections, each starting with a bold emoji heading:
-**🎯 Your Profile** (2 sentences describing their body & fitness personality)
-**✨ Why ${CLASS_INFO[topClass].name} is perfect for you** (2-3 sentences of specific reasoning)
-**🌱 Your First 30 Days** (2 sentences on what to expect)
-Be warm, specific, encouraging. Use "you" not "they". No generic fluff.`,
-    messages: [{ role: "user", content: `Quiz answers:\n${summary}\n\nRecommended class: ${CLASS_INFO[topClass].name}` }],
-  });
-
-  for await (const event of stream) {
-    if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-      onChunk(event.delta.text);
-    }
-  }
-}
-
 // Stored as soon as the visitor submits their number, before the result loads,
 // so someone who leaves at that point is still a lead.
 const saveLead = (contact, topClass, answers) =>
-  addDoc(collection(db, "quizResults"), {
+  saveQuizResult({
     ...contact, topClass,
     answers: answers.map((a, i) => ({ question: QUESTIONS[i].q, answer: a?.label || "" })),
-    createdAt: serverTimestamp(),
   });
 
 // Alerts the studio, and emails the report when there is an email address.
@@ -313,7 +284,7 @@ function ResultsView({ topClass, analysis, radarData, contact, emailed }) {
     setEmailError("");
     try {
       const details = { name, email, phone: contact?.phone || "" };
-      addDoc(collection(db, "quizResults"), { ...details, topClass, analysis, radarData, createdAt: serverTimestamp() })
+      saveQuizResult({ ...details, topClass, analysis, radarData })
         .catch(e => console.warn("Firestore save failed", e));
       await sendResult(details, topClass, analysis, radarData);
       setSent(true);
@@ -354,13 +325,7 @@ function ResultsView({ topClass, analysis, radarData, contact, emailed }) {
         {/* Radar */}
         <div className="rounded-3xl p-6 border" style={{ background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)" }}>
           <p className="font-body text-xs tracking-widest uppercase mb-4" style={{ color: C.lime, letterSpacing: "0.2em" }}>Your fitness profile</p>
-          <ResponsiveContainer width="100%" height={220}>
-            <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
-              <PolarGrid stroke="rgba(255,255,255,0.08)" />
-              <PolarAngleAxis dataKey="subject" tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 11, fontFamily: "DM Sans, sans-serif" }} />
-              <Radar dataKey="value" stroke={C.gold} fill={C.gold} fillOpacity={0.18} strokeWidth={2} />
-            </RadarChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<div style={{ height: 220 }} />}><ResultRadar data={radarData} color={C.gold} /></Suspense>
         </div>
 
         {/* AI Analysis */}
@@ -483,19 +448,11 @@ export default function PilatesQuiz() {
     setRadarData(radar);
     if (details) saveLead(details, top, answers).catch(e => console.warn("Lead save failed", e));
 
-    let accumulated = "";
-    try {
-      await streamAnalysis(answers, top, (chunk) => {
-        accumulated += chunk;
-        setAnalysis(accumulated);
-      });
-    } catch (e) {
-      accumulated = `Based on your answers, ${CLASS_INFO[top].name} is your ideal starting point at Vigour. ${CLASS_INFO[top].desc}`;
-      setAnalysis(accumulated);
-    }
+    const text = `Based on your answers, ${CLASS_INFO[top].name} is your ideal starting point at Vigour. ${CLASS_INFO[top].desc}`;
+    setAnalysis(text);
     if (details) {
       try {
-        await sendResult(details, top, accumulated, radar);
+        await sendResult(details, top, text, radar);
         setEmailed(Boolean(details.email));
       } catch (e) { console.warn("Result send failed", e); }
     }
@@ -505,7 +462,7 @@ export default function PilatesQuiz() {
     try {
       localStorage.setItem("vigour_quiz_result", JSON.stringify({
         topClass: top,
-        analysis: accumulated,
+        analysis: text,
         radarData: radar,
         completedAt: new Date().toISOString(),
       }));

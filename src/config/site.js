@@ -30,4 +30,7 @@ export const GTM_ID = 'GTM-PFTQ7P5H';
 
 export const RATING = '4.9';
 
+// Set to true once the Razorpay keys are in Vercel. Shows "Pay for it online" in the trial form.
+export const ONLINE_PLAN_PAYMENTS = false;
+
 export const TRIAL_PRICE = 1000;

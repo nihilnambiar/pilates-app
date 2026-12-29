@@ -50,8 +50,8 @@ export default {
       },
       fontFamily: {
         display: ['"Playfair Display"', 'Georgia', 'serif'],
-        body: ['"DM Sans"', 'sans-serif'],
-        accent: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+        body: ['"DM Sans"', '"DM Sans Fallback"', 'sans-serif'],
+        accent: ['"Cormorant Garamond"', '"Cormorant Fallback"', 'Georgia', 'serif'],
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',

@@ -1,8 +1,6 @@
 // src/App.jsx
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import { ProtectedRoute, AdminRoute, PublicRoute } from './components/shared/ProtectedRoute';
 import { Toaster } from 'react-hot-toast';
 
 // Landing page loads eagerly — it's what nearly every first-time visitor
@@ -13,6 +11,11 @@ import { publicRoutes } from './content/seo';
 
 // Everything else is route-split: an anonymous visitor to "/" should never
 // have to download the admin panel or user dashboard's JS, and vice versa.
+const guard = (name) => lazy(() => import('./components/shared/ProtectedRoute').then((m) => ({ default: m[name] })));
+const ProtectedRoute       = guard('ProtectedRoute');
+const AdminRoute           = guard('AdminRoute');
+const PublicRoute          = guard('PublicRoute');
+const AuthShell            = lazy(() => import('./context/AuthShell'));
 const AuthPage             = lazy(() => import('./pages/AuthPage'));
 const ReviewPage           = lazy(() => import('./pages/ReviewPage'));
 const TermsPage            = lazy(() => import('./pages/TermsPage'));
@@ -54,7 +57,7 @@ export default function App() {
   }, [pathname]);
 
   return (
-    <AuthProvider>
+    <>
       <Toaster
         position="top-right"
         toastOptions={{
@@ -95,6 +98,8 @@ export default function App() {
             <Route key={p.path} path={p.path} element={<ServiceLandingPage page={p} />} />
           ))}
 
+          {/* Everything below needs sign-in state */}
+          <Route element={<AuthShell />}>
           {/* Auth */}
           <Route element={<PublicRoute />}>
             <Route path="/login" element={<AuthPage />} />
@@ -125,10 +130,11 @@ export default function App() {
               <Route path="/admin/quiz-results" element={<QuizResultsAdmin />} />
             </Route>
           </Route>
+          </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-    </AuthProvider>
+    </>
   );
 }

@@ -10,7 +10,7 @@ import WhatsAppButton from "../components/shared/WhatsAppButton";
 import { track } from "../utils/analytics";
 import { loadRazorpay } from "../utils/razorpay";
 import { normalizeIndianMobile, PHONE_ERROR } from "../utils/phone";
-import { formatAddress, whatsappLink, DIRECTIONS_URL, GOOGLE_REVIEWS_URL, INSTAGRAM_URL, PHONE_DISPLAY, PHONE_E164, RATING } from "../config/site";
+import { formatAddress, whatsappLink, DIRECTIONS_URL, GOOGLE_REVIEWS_URL, INSTAGRAM_URL, ONLINE_PLAN_PAYMENTS, PHONE_DISPLAY, PHONE_E164, RATING } from "../config/site";
 import { TRIAL_SLOTS } from "../config/trial";
 import { landingPages } from "../content/landingPages";
 import ChatBot from "../components/shared/ChatBot";
@@ -25,8 +25,6 @@ import TextPressure from "../components/shared/TextPressure";
 import BorderGlow from "../components/shared/BorderGlow";
 import MagicBento from "../components/shared/MagicBento";
 import GlassSurface from "../components/shared/GlassSurface";
-import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
-import { db } from "../services/firebase";
 import { allTestimonials, plans, faqs, instructors } from "../content/home";
 
 // ─── COLOUR TOKENS ────────────────────────────────────────────
@@ -299,8 +297,9 @@ function DatePicker({ value, onChange }) {
 }
 
 // ─── Trial Form ───────────────────────────────────────────────
-function TrialForm() {
-  const [form, setForm] = useState({ name:"",email:"",phone:"",date:"",time:"",message:"" });
+// `chosen` is { name } from the pricing button last clicked; a new object each click.
+function TrialForm({ chosen, onPayOnline }) {
+  const [form, setForm] = useState({ name:"",email:"",phone:"",date:"",time:"",message:"",plan:"" });
   const [sent, setSent]       = useState(false);
   const [loading, setLoading] = useState(false);
   const [slots, setSlots]         = useState({});
@@ -309,6 +308,8 @@ function TrialForm() {
   const [result, setResult] = useState({});        // booking API response
   const [deposit, setDeposit] = useState("idle");  // idle | paying | paid | error
   const set = (k,v) => setForm(f=>({...f,[k]:v}));
+
+  useEffect(() => { if (chosen) set("plan", chosen.name); }, [chosen]);
 
   // Fetch live slot availability for the selected date, refreshed periodically
   useEffect(() => {
@@ -348,7 +349,7 @@ function TrialForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name, email: form.email, phone: form.phone,
-          date: form.date, time: form.time, message: form.message,
+          date: form.date, time: form.time, message: form.message, plan: form.plan,
         }),
       });
       const data = await res.json();
@@ -359,7 +360,7 @@ function TrialForm() {
         return;
       }
       setResult(data);
-      track("trial_form_submit", { session_date: form.date, session_time: form.time });
+      track("trial_form_submit", { session_date: form.date, session_time: form.time, ...(form.plan && { plan_name: form.plan }) });
       setSent(true);
     } catch (err) {
       console.error("Booking error:", err);
@@ -592,6 +593,24 @@ function TrialForm() {
           )}
         </div>
       )}
+
+      <div>
+        <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}} htmlFor="trial-plan">Selected plan (optional)</label>
+        <select id="trial-plan" name="plan" style={{...inputStyle, colorScheme:"dark"}}
+          value={form.plan} onChange={e=>set("plan",e.target.value)}
+          onFocus={e=>e.target.style.borderColor=C.gold}
+          onBlur={e=>e.target.style.borderColor="rgba(30,128,194,0.3)"}>
+          <option value="" style={{background:C.forest}}>Just the trial for now</option>
+          {plans.map(p => <option key={p.name} value={p.name} style={{background:C.forest}}>{p.name}: {p.price}, {p.sub}</option>)}
+        </select>
+        {form.plan && (
+          <p className="text-xs mt-2" style={{color:"rgba(255,255,255,0.5)"}}>
+            You'll start with a trial, and we'll talk through this plan at the studio.
+            {ONLINE_PLAN_PAYMENTS && <>{" "}<button type="button" className="underline" style={{color:C.gold}}
+              onClick={() => onPayOnline(plans.find(p => p.name === form.plan))}>Pay for it online instead</button></>}
+          </p>
+        )}
+      </div>
 
       <div>
         <label className="block text-sm font-medium mb-2" style={{color:"rgba(255,255,255,0.6)"}} htmlFor="trial-notes">Any notes?</label>
@@ -891,24 +910,28 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq]         = useState(null);
   const [liveTestimonials, setLiveTestimonials] = useState(null);
   const [checkoutPlan, setCheckoutPlan] = useState(null);
+  const [chosenPlan, setChosenPlan] = useState(null);
+  const reviewsRef = useRef(null);
 
-  // Real-time testimonials from Firestore (published only)
+  // Live testimonials (published only), fetched as the visitor nears the reviews.
+  // The built-in reviews show until then, or if the request fails.
   useEffect(() => {
-    const q = query(
-      collection(db, "testimonials"),
-      where("status", "==", "published"),
-      orderBy("createdAt", "desc")
-    );
-    const unsub = onSnapshot(q, (snap) => {
-      const docs = snap.docs.map(d => ({
-        name:  d.data().userName || "Member",
-        role:  d.data().className || "Vigour Member",
-        stars: d.data().rating   || 5,
-        text:  d.data().reviewText,
-      }));
-      setLiveTestimonials(docs.length > 0 ? docs : null);
-    }, () => setLiveTestimonials(null)); // fallback on error
-    return () => unsub();
+    let stop = () => {};
+    let gone = false;
+    const observer = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      const { watchPublishedTestimonials } = await import("../services/firestore");
+      if (gone) return;
+      stop = watchPublishedTestimonials((docs) => setLiveTestimonials(docs.length ? docs.map(d => ({
+        name:  d.userName  || "Member",
+        role:  d.className || "Vigour Member",
+        stars: d.rating    || 5,
+        text:  d.reviewText,
+      })) : null), () => setLiveTestimonials(null));
+    }, { rootMargin: "800px" });
+    observer.observe(reviewsRef.current);
+    return () => { gone = true; observer.disconnect(); stop(); };
   }, []);
 
   // Arriving on /#trial from another page or an email: the pinned gallery adds
@@ -1018,7 +1041,7 @@ export default function LandingPage() {
             >
               {/* Logo */}
               <div className="flex items-center gap-2.5 flex-shrink-0">
-                <img src="/logop.png" alt="Vigour Pilates Studio" style={{ height:"34px", width:"auto", objectFit:"contain" }}/>
+                <img src="/logo-small.png" alt="Vigour Pilates Studio" style={{ height:"34px", width:"auto", objectFit:"contain" }}/>
                 <motion.span style={{ pointerEvents: "none" }}
                   className="hidden sm:block"
                   transition={{ duration: 0 }}>
@@ -1117,20 +1140,22 @@ export default function LandingPage() {
         <motion.div style={{y:heroY, opacity:heroOpacity}}
           className="relative z-10 w-full flex flex-col items-center text-center">
 
+          {/* .hero-in slides in with CSS and is never hidden, so this shows before the
+              JavaScript arrives. Don't start these at opacity 0. */}
           {/* Badge */}
-          <motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:0.8}}
-            className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full mb-6 border"
+          <div
+            className="hero-in inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full mb-6 border"
             style={{borderColor:`rgba(30,128,194,0.4)`, background:`rgba(30,128,194,0.08)`}}>
             <span className="font-body text-sm" style={{color:C.gold}}>⭐ {RATING}/5</span>
             <span className="hidden sm:inline" style={{width:"1px", height:"14px", background:"rgba(30,128,194,0.3)"}}/>
             <span className="hidden sm:inline font-body text-sm" style={{color:C.gold}}>Pune's most-loved Pilates studio</span>
             <span style={{width:"1px", height:"14px", background:"rgba(30,128,194,0.3)", display:"inline-block"}}/>
             <span className="font-body text-sm" style={{color:"rgba(30,128,194,0.7)"}}>200+ members</span>
-          </motion.div>
+          </div>
 
           {/* TextPressure — full viewport width */}
-          <motion.div initial={{opacity:0,y:40}} animate={{opacity:1,y:0}} transition={{duration:1, delay:0.1}}
-            style={{position:"relative", height:"clamp(100px,16vw,220px)", width:"100%", padding:"0 2vw 20px", marginBottom:"1rem"}}>
+          <div className="hero-in"
+            style={{animationDelay:"0.1s", position:"relative", height:"clamp(100px,16vw,220px)", width:"100%", padding:"0 2vw 20px", marginBottom:"1rem"}}>
             <TextPressure
               text="Move with intention."
               flex
@@ -1143,18 +1168,18 @@ export default function LandingPage() {
               strokeColor={C.gold}
               minFontSize={28}
             />
-          </motion.div>
+          </div>
 
           {/* Subheading */}
-          <motion.h2 initial={{opacity:0,y:30}} animate={{opacity:1,y:0}} transition={{duration:0.9, delay:0.25}}
-            className="font-accent italic text-xl md:text-2xl mb-10 max-w-2xl leading-relaxed px-6"
-            style={{color:"rgba(255,255,255,0.7)"}}>
+          <h2
+            className="hero-in font-accent italic text-xl md:text-2xl mb-10 max-w-2xl leading-relaxed px-6"
+            style={{animationDelay:"0.25s", color:"rgba(255,255,255,0.7)"}}>
             A boutique Pilates studio in Pune. Small-group reformer, Cadillac and barre classes in NIBM.
-          </motion.h2>
+          </h2>
 
           {/* CTAs */}
-          <motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:0.8, delay:0.4}}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4 px-6">
+          <div
+            className="hero-in flex flex-col sm:flex-row items-center justify-center gap-4 px-6" style={{animationDelay:"0.4s"}}>
             <a href="#trial"
               className="flex items-center gap-2 font-body font-semibold px-8 py-4 rounded-2xl transition-all duration-300"
               style={{background:C.gold, color:C.black, boxShadow:`0 12px 40px rgba(30,128,194,0.4)`, fontSize:"15px"}}>
@@ -1165,25 +1190,25 @@ export default function LandingPage() {
               style={{borderColor:"rgba(255,255,255,0.2)", color:C.white, fontSize:"15px"}}>
               Find My Class
             </a>
-          </motion.div>
+          </div>
 
           {/* Social proof pills */}
-          <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.6}}
-            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-5 px-6">
+          <div
+            className="hero-in flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-5 px-6" style={{animationDelay:"0.6s"}}>
             <span className="font-body text-xs" style={{color:"rgba(255,255,255,0.35)"}}>No commitment required</span>
-          </motion.div>
+          </div>
 
           {/* Stats bar */}
-          <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.65}}
-            className="flex flex-wrap justify-center gap-8 md:gap-16 mt-10 pt-8 border-t w-full px-6 max-w-2xl"
-            style={{borderColor:"rgba(255,255,255,0.1)"}}>
+          <div
+            className="hero-in grid grid-cols-3 gap-4 md:flex md:justify-center md:gap-16 mt-10 pt-8 border-t w-full px-6 max-w-2xl"
+            style={{animationDelay:"0.65s", borderColor:"rgba(255,255,255,0.1)"}}>
             {[["200+","Members"],[String(instructors.length),"Expert trainers"],[`${RATING}★`,"Google rating"]].map(([v,l])=>(
               <div key={l} className="text-center">
                 <p className="font-display text-3xl font-semibold" style={{color:C.gold}}>{v}</p>
                 <p className="font-body text-xs mt-1 tracking-wider uppercase" style={{color:"rgba(255,255,255,0.4)"}}>{l}</p>
               </div>
             ))}
-          </motion.div>
+          </div>
 
           <motion.div className="mt-8" animate={{y:[0,8,0]}} transition={{duration:2,repeat:Infinity}}>
             <ChevronDown size={28} className="mx-auto" style={{color:"rgba(30,128,194,0.5)"}}/>
@@ -1319,7 +1344,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── TESTIMONIALS — dual infinite marquee ── */}
-      <section id="testimonials" className="py-28 overflow-hidden"
+      <section id="testimonials" ref={reviewsRef} className="py-28 overflow-hidden"
         style={{background:"#0d0d0d"}}>
 
         <motion.div initial={{opacity:0,y:20}} whileInView={{opacity:1,y:0}}
@@ -1546,7 +1571,11 @@ export default function LandingPage() {
                   )}
 
                   <button
-                    onClick={() => { track("pricing_plan_click", { plan_name: p.name }); setCheckoutPlan(p); }}
+                    onClick={() => {
+                      track("pricing_plan_click", { plan_name: p.name });
+                      setChosenPlan({ name: p.name });
+                      document.getElementById("trial")?.scrollIntoView({ behavior: "smooth" });
+                    }}
                     className="block w-full text-center py-3.5 rounded-2xl font-body font-semibold text-sm transition-all duration-300 mt-auto cursor-pointer"
                     style={p.isElite
                       ? {background:"transparent", color:"rgba(201,164,106,0.85)", border:"1px solid rgba(201,164,106,0.3)"}
@@ -1654,7 +1683,7 @@ export default function LandingPage() {
             className="p-8 md:p-10 rounded-4xl border"
             style={{background:"rgba(255,255,255,0.04)", backdropFilter:"blur(20px)",
               borderColor:"rgba(30,128,194,0.2)"}}>
-            <TrialForm/>
+            <TrialForm chosen={chosenPlan} onPayOnline={setCheckoutPlan}/>
           </motion.div>
         </div>
       </section>
@@ -1773,7 +1802,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6 py-14 flex flex-col md:flex-row justify-between gap-10">
           <div className="max-w-xs">
             <div className="flex items-center mb-4">
-              <img src="/logop.png" alt="Vigour Fitness Studio" style={{ height:"48px", width:"auto", objectFit:"contain", filter:"brightness(0) invert(1)" }}/>
+              <img src="/logo-small.png" alt="Vigour Fitness Studio" style={{ height:"48px", width:"auto", objectFit:"contain", filter:"brightness(0) invert(1)" }}/>
             </div>
             <p className="font-body text-sm leading-relaxed" style={{color:"rgba(255,255,255,0.35)"}}>
               Pune's most intimate premium Pilates studio. Precision, intention, transformation.

@@ -10,7 +10,7 @@ export default async function handler(req, res) {
 
   const { booking, error } = validateTrial(req.body);
   if (error) return res.status(400).json({ error });
-  const { name, email, phone, date, time, message } = booking;
+  const { name, email, phone, date, time, plan, message } = booking;
 
   const trialRef = db.collection('trialBookings').doc();
   const studioRef = db.collection('studio_bookings').doc();
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
       }
 
       tx.set(trialRef, {
-        name, email, phone, date, time, message,
+        name, email, phone, date, time, plan, message,
         status: 'pending',
         paymentStatus: 'unpaid',
         createdAt: FieldValue.serverTimestamp(),

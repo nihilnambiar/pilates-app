@@ -15,7 +15,7 @@ export default function ServiceLandingPage({ page }) {
     <div className="font-body min-h-screen bg-[#f5f8fc] text-[#24364a]">
       <header className="bg-white border-b border-[#dfe7ef]">
         <div className="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <a href="/"><img src="/logop.png" alt="Vigour Pilates Studio home" className="h-[30px] w-auto" /></a>
+          <a href="/"><img src="/logo-small.png" alt="Vigour Pilates Studio home" className="h-[30px] w-auto" /></a>
           <a href="/#pricing" className="text-sm font-medium text-[#1a3d6b]">See pricing</a>
         </div>
       </header>

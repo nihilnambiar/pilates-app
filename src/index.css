@@ -268,3 +268,13 @@
     scrollbar-width: none;
   }
 }
+
+/* Landing hero entrance: moves only, so the text is readable from the first paint */
+@keyframes hero-in { from { transform: translateY(24px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-in { animation: hero-in 0.8s ease-out backwards; }
+}
+
+/* System fonts scaled to match the web fonts, so text doesn't reflow when those load */
+@font-face { font-family: 'Cormorant Fallback'; src: local('Georgia'), local('Noto Serif'), local('Times New Roman'); size-adjust: 82%; }
+@font-face { font-family: 'DM Sans Fallback'; src: local('Arial'), local('Roboto'); size-adjust: 103%; }

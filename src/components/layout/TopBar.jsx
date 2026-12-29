@@ -43,7 +43,7 @@ export default function TopBar({ onMenuToggle, title }) {
       </button>
 
       <div className="flex-1">
-        <img src="/logop.png" alt="Vigour Pilates Studio" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
+        <img src="/logo-small.png" alt="Vigour Pilates Studio" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
       </div>
 
       <div className="relative" ref={menuRef}>

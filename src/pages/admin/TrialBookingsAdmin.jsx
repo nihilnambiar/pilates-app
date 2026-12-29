@@ -158,6 +158,10 @@ export default function TrialBookingsAdmin() {
                         </div>
                       </div>
 
+                      {b.plan && (
+                        <p className="mt-3 font-body text-sm text-[#2d2420]">Selected plan: <strong>{b.plan}</strong></p>
+                      )}
+
                       {b.message && (
                         <div className="mt-3 flex gap-2 p-3 rounded-xl bg-[#faf7f2] border border-[#f0ebe4]">
                           <MessageSquare size={14} className="flex-shrink-0 text-[#c9a84c] mt-0.5" />

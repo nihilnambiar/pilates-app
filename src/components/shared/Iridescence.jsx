@@ -48,10 +48,13 @@ export default function Iridescence({ color = [1, 1, 1], speed = 1.0, amplitude 
   const ctnDom = useRef(null);
   const mousePos = useRef({ x: 0.5, y: 0.5 });
 
+  const [r, g, b] = color; // callers pass a new array each render; compare by value
+
   useEffect(() => {
     if (!ctnDom.current) return;
     const ctn = ctnDom.current;
-    const renderer = new Renderer();
+    // A soft gradient looks the same at half resolution and costs a quarter as much.
+    const renderer = new Renderer({ dpr: 0.5 });
     const gl = renderer.gl;
     gl.clearColor(1, 1, 1, 1);
 
@@ -76,7 +79,7 @@ export default function Iridescence({ color = [1, 1, 1], speed = 1.0, amplitude 
       fragment: fragmentShader,
       uniforms: {
         uTime: { value: 0 },
-        uColor: { value: new Color(...color) },
+        uColor: { value: new Color(r, g, b) },
         uResolution: {
           value: new Color(gl.canvas.width, gl.canvas.height, gl.canvas.width / gl.canvas.height)
         },
@@ -87,14 +90,25 @@ export default function Iridescence({ color = [1, 1, 1], speed = 1.0, amplitude 
     });
 
     const mesh = new Mesh(gl, { geometry, program });
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let animateId;
+    let last = 0;
 
+    // 30 frames a second is plenty for a slow gradient.
     function update(t) {
-      animateId = requestAnimationFrame(update);
+      if (!still) animateId = requestAnimationFrame(update);
+      if (last && t - last < 30) return;
+      last = t;
       program.uniforms.uTime.value = t * 0.001;
       renderer.render({ scene: mesh });
     }
-    animateId = requestAnimationFrame(update);
+
+    // Draw only while on screen.
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(animateId);
+      if (entry.isIntersecting) animateId = requestAnimationFrame(update);
+    });
+    observer.observe(ctn);
 
     gl.canvas.style.width  = '100%';
     gl.canvas.style.height = '100%';
@@ -111,13 +125,14 @@ export default function Iridescence({ color = [1, 1, 1], speed = 1.0, amplitude 
     if (mouseReact) ctn.addEventListener('mousemove', handleMouseMove);
 
     return () => {
+      observer.disconnect();
       cancelAnimationFrame(animateId);
       window.removeEventListener('resize', resize);
       if (mouseReact) ctn.removeEventListener('mousemove', handleMouseMove);
       if (ctn.contains(gl.canvas)) ctn.removeChild(gl.canvas);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [color, speed, amplitude, mouseReact]);
+  }, [r, g, b, speed, amplitude, mouseReact]);
 
   return <div ref={ctnDom} className="w-full h-full" {...rest} />;
 }

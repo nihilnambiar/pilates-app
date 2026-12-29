@@ -17,6 +17,12 @@ test('a trial needs a mobile number but not an email', () => {
   assert.match(validateTrial({ ...ok, email: 'nope' }, today).error, /email/);
 });
 
+test('keeps the chosen plan only when it is a real one', () => {
+  assert.equal(validateTrial({ ...ok, plan: 'Starter' }, today).booking.plan, 'Starter');
+  assert.equal(validateTrial({ ...ok, plan: '<b>Free</b>' }, today).booking.plan, '');
+  assert.equal(validateTrial(ok, today).booking.plan, '');
+});
+
 test('rejects past dates, Sundays, unknown slots and junk', () => {
   assert.ok(validateTrial({ ...ok, date: '2026-12-31' }, today).error);
   assert.match(validateTrial({ ...ok, date: '2027-01-03' }, today).error, /Sunday/);

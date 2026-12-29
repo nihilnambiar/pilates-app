@@ -4,7 +4,8 @@ import { GTM_ID } from '../config/site';
 
 export function track(event, params = {}) {
   window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ event, ...params });
+  // Tag Manager remembers values between events, so clear the ones this event lacks.
+  window.dataLayer.push({ link_location: undefined, plan_name: undefined, contact_given: undefined, event, ...params });
 }
 
 export function initAnalytics() {
@@ -26,5 +27,8 @@ export function initAnalytics() {
   const s = document.createElement('script');
   s.async = true;
   s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_ID)}`;
-  document.head.appendChild(s);
+  // After the page itself, so tracking never delays it. Earlier events wait in dataLayer.
+  const load = () => document.head.appendChild(s);
+  if (document.readyState === 'complete') load();
+  else window.addEventListener('load', load, { once: true });
 }

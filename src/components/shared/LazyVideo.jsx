@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-// Shows only the poster until the video is on screen, then loads and plays it.
+// Loads the poster as the video gets near, and the video itself once on screen.
 // Pauses again when it leaves, so off-screen clips cost nothing.
 export default function LazyVideo({ src, poster, label, style }) {
   const ref = useRef(null);
+  const [near, setNear] = useState(false);
   const [seen, setSeen] = useState(false);
 
   useEffect(() => {
@@ -17,14 +18,18 @@ export default function LazyVideo({ src, poster, label, style }) {
       }
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    const nearby = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setNear(true); nearby.disconnect(); }
+    }, { rootMargin: "600px" });
+    nearby.observe(el);
+    return () => { observer.disconnect(); nearby.disconnect(); };
   }, []);
 
   // `src` only exists after the first intersection, so play once it is attached.
   useEffect(() => { if (seen) ref.current?.play().catch(() => {}); }, [seen]);
 
   return (
-    <video ref={ref} src={seen ? src : undefined} poster={poster} aria-label={label}
+    <video ref={ref} src={seen ? src : undefined} poster={near ? poster : undefined} aria-label={label}
       muted loop playsInline preload="none" style={style} />
   );
 }

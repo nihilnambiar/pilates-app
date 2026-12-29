@@ -1,5 +1,6 @@
 import { normalizeIndianMobile, PHONE_ERROR } from '../src/utils/phone.js';
 import { TRIAL_SLOTS } from '../src/config/trial.js';
+import { plans } from '../src/content/home.js';
 import { istDate } from './_format.js';
 
 // Returns { booking } or { error }. Pure, so it can be tested without Firebase.
@@ -19,5 +20,8 @@ export function validateTrial(body, today = istDate()) {
   if (date < today) return { error: 'Please pick a date that has not passed.' };
   if (new Date(`${date}T00:00:00Z`).getUTCDay() === 0) return { error: 'Studio is closed on Sundays' };
 
-  return { booking: { name, email, phone, date, time, message: text(body?.message, 1000) } };
+  // Only a real plan name is kept; anything else is dropped rather than losing the lead.
+  const plan = plans.some((p) => p.name === body?.plan) ? body.plan : '';
+
+  return { booking: { name, email, phone, date, time, plan, message: text(body?.message, 1000) } };
 }
