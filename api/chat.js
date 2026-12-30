@@ -3,13 +3,12 @@
 // call it directly (unlike Groq, which the frontend used to hit directly).
 // As a bonus, the API key now never reaches the client bundle.
 //
-// Model: the small, fast meta/llama-3.1-8b-instruct this used to run on was
-// deprecated by NVIDIA (Aug 2026) and is gone (410). Of the alternatives,
-// only the vision-instruct Llama models are actually enabled on this NVIDIA
-// account — everything smaller/faster (Mistral, Gemma, Granite, etc.)
-// 404s as "not found for account," meaning it'd need to be subscribed on
-// NVIDIA's dashboard first. 11B is the smallest working option right now.
-const NVIDIA_MODEL = 'meta/llama-3.2-11b-vision-instruct';
+// Model: NVIDIA retires models, and the chat then fails with a 410 in the
+// function logs (it happened in Aug and Nov 2026). When it does, pick another
+// from https://integrate.api.nvidia.com/v1/models and test it with the real
+// system prompt: some listed models 404 for this account, and others tried in
+// Dec 2026 were slower or made up facts about the studio.
+const NVIDIA_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
@@ -31,10 +30,10 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: NVIDIA_MODEL,
-        // Lower cap so replies finish sooner — this model runs ~100ms/token
-        // on this account's tier, so trimming the ceiling directly cuts
-        // worst-case latency. Chat answers are meant to stay focused anyway.
-        max_tokens: 250,
+        // Enough for the full price list without cutting off mid-sentence.
+        max_tokens: 400,
+        // Without this the model spends the whole cap on hidden reasoning.
+        chat_template_kwargs: { enable_thinking: false },
         messages,
         stream: true,
       }),
