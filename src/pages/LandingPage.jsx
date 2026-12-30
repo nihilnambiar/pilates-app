@@ -23,7 +23,7 @@ const PilatesQuiz    = lazy(() => import("../components/shared/PilatesQuiz"));
 import Iridescence from "../components/shared/Iridescence";
 import TextPressure from "../components/shared/TextPressure";
 import BorderGlow from "../components/shared/BorderGlow";
-import MagicBento from "../components/shared/MagicBento";
+import Goals from "../components/shared/Goals";
 import GlassSurface from "../components/shared/GlassSurface";
 import { allTestimonials, plans, faqs, instructors } from "../content/home";
 
@@ -1244,51 +1244,8 @@ export default function LandingPage() {
       </section>
 
             {/* ── GOALS ──────────────────────────────── */}
-      <section id="classes" ref={classesRef} className="py-28 px-6" style={{background:C.cream}}>
-        <div className="max-w-7xl mx-auto">
-          <motion.div initial={{opacity:0,y:20}} whileInView={{opacity:1,y:0}}
-            viewport={{once:true}} className="mb-16 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-            <div>
-              <p className="font-body text-xs tracking-widest uppercase mb-3" style={{color:C.green, letterSpacing:"0.2em"}}>We meet you where you are</p>
-              <h2 className="font-display font-semibold leading-none" style={{color:C.forest, fontSize:"clamp(3rem,7vw,5.5rem)"}}>
-                What's your<br/><em style={{fontStyle:"italic", color:C.gold}}>goal?</em>
-              </h2>
-            </div>
-            <p className="font-accent italic text-lg max-w-xs" style={{color:C.muted, paddingBottom:"8px"}}>
-              Every body is different.<br/>Every session is built around yours.
-            </p>
-          </motion.div>
-
-          <motion.p initial={{opacity:0,y:10}} whileInView={{opacity:1,y:0}}
-            viewport={{once:true}} className="font-body text-sm mb-12 -mt-10"
-            style={{color:C.muted}}>
-            Trusted by physiotherapy clinics across Pune · Recommended for post-injury recovery
-          </motion.p>
-
-          <MagicBento
-            enableStars
-            enableSpotlight
-            enableBorderGlow
-            clickEffect
-            spotlightRadius={400}
-            particleCount={12}
-            glowColor="30, 128, 194"
-            disableAnimations={false}
-          />
-
-          {/* CTA below grid */}
-          <motion.div initial={{opacity:0,y:16}} whileInView={{opacity:1,y:0}}
-            viewport={{once:true}} className="mt-14 text-center">
-            <p className="font-accent italic text-base mb-5" style={{color:C.muted}}>
-              Not sure which goal fits you? Take our 2-minute quiz.
-            </p>
-            <a href="#quiz" className="inline-block font-body font-semibold text-sm px-8 py-3.5 rounded-2xl transition-all"
-              style={{background:C.forest, color:C.ivory, border:`1px solid ${C.gold}40`,
-                boxShadow:`0 4px 20px rgba(10,30,50,0.2)`}}>
-              Find my perfect class →
-            </a>
-          </motion.div>
-        </div>
+      <section id="classes" ref={classesRef} className="py-20 md:py-28 px-6" style={{background:C.cream}}>
+        <div className="max-w-7xl mx-auto"><Goals /></div>
       </section>
 
       {/* ── INSTRUCTORS ──────────────────────────── */}
