@@ -44,7 +44,7 @@ export const plans = [
   { name:"Experience",
     price:"₹1,999",  sub:"3 sessions",  perClass:"₹666 per session",  amount:1999,
     features:["All apparatus","Guided by trainer","Beginner friendly","The next step after your trial"],
-    highlight:false, badge:"After Your Trial" },
+    highlight:false },
   { name:"Starter",
     price:"₹7,000",  sub:"8 sessions",  perClass:"₹875 per session",  amount:7000,
     features:["All apparatus","Guided by trainer","Flexible scheduling","Valid for 30 days"],
