@@ -212,7 +212,6 @@ export default function LandingPage() {
               <p className="lede">One session. ₹1,000. Zero commitment.</p>
               <ul>
                 <li>60 minutes in a small group</li>
-                <li>Free welcome kit included</li>
                 <li>Recommended by physiotherapists</li>
               </ul>
             </div>
