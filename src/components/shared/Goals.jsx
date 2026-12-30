@@ -7,7 +7,7 @@ const goals = [
   { name: "Posture", text: "Train the muscles that hold you upright after long hours at a desk.", classes: "Cadillac" },
   { name: "PCOD and PCOS", text: "Low-impact strength sessions you can keep up, alongside your doctor’s advice.", classes: "Core & Restore",
     href: "/pilates-for-pcos-pune", link: "More on PCOD and PCOS" },
-  { name: "After an injury", text: "Once your physio has cleared you, build back strength and confidence step by step.", classes: "Chair Pilates" },
+  { name: "After an injury", text: "Once your physio has cleared you, build back strength and confidence step by step.", classes: "Core & Restore" },
 ];
 
 export default function Goals() {
@@ -32,7 +32,7 @@ export default function Goals() {
       </ul>
       <div className="wrap goals-end">
         <a href="#quiz" className="btn btn-ink">Find my class</a>
-        <p>Not sure? The quiz takes two minutes.</p>
+        <p>Not sure? The quiz takes about a minute.</p>
       </div>
     </section>
   );

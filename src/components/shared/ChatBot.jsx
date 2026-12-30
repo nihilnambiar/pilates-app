@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { X, ArrowUp } from "lucide-react";
 import { whatsappLink } from "../../config/site";
 import Vigo from "./Vigo";
+import { CLASSES } from "../../content/quiz";
 import { claimPopupSlot, releasePopupSlot } from "./popupGate";
 import "../../styles/chat.css";
 
@@ -132,25 +133,22 @@ function buildSystemPrompt() {
   let prompt = BASE_SYSTEM_PROMPT;
   try {
     const saved = localStorage.getItem("vigour_quiz_result");
-    if (saved) {
-      const { topClass, analysis, radarData } = JSON.parse(saved);
-      const classNames = {
-        reformer: "Reformer", barrel: "Barrel Ladder",
-        restore: "Core & Restore", chair: "Chair Pilates", cadillac: "Cadillac Machine Pilates",
-      };
-      const scores = (radarData || []).map(r => `  ${r.subject}: ${r.value}%`).join("\n");
-      prompt += `
+    const { v, topClass, second, gentle } = JSON.parse(saved) || {};
+    // Results from before v2 came from an older quiz that ignored injuries.
+    if (v === 2) {
+      prompt += topClass === "talk"
+        ? `
 
-───────────────────────────────────────────────
+THIS VISITOR'S QUIZ RESULT
+The quiz asked them to speak to the studio before choosing a class. Do not recommend a class. Suggest they get their doctor's approval and message the studio on WhatsApp.`
+        : `
+
 THIS VISITOR'S QUIZ RESULT (use this to personalise your answers)
-───────────────────────────────────────────────
-This visitor has already taken the Vigour class quiz. Their result:
-- Recommended class: ${classNames[topClass] || topClass}
-- AI analysis given to them:
-${analysis || "(not available)"}
-${scores ? `- Their fitness profile scores:\n${scores}` : ""}
+- Suggested class: ${CLASSES[topClass]?.name}
+- Second choice: ${CLASSES[second]?.name}${gentle ? `
+- They need a gentle start. Never suggest Chair Pilates or a high-intensity class. Remind them to check with their doctor or physio and to tell the trainer before the session.` : ""}
 
-When they ask questions like "based on my answers, what do you think?" or "which class is right for me?", refer directly to their quiz result above. Be specific — mention their recommended class by name and reference the analysis if relevant. If they seem hesitant, remind them their quiz already pointed to the perfect starting point and the trial is just ₹1,000.`;
+When they ask which class is right for them, refer to this result by name.`;
     }
   } catch (_) {}
   return prompt;

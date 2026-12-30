@@ -107,7 +107,7 @@ export default function QuizNudge() {
             <Kite className="nudge-kite" colors={[K.marigold, K.blue, K.lime, K.orange, K.marigold]} style={{ "--tilt": "16deg" }} />
             <button type="button" className="nudge-close" onClick={dismiss} aria-label="Close"><X size={20} aria-hidden="true" /></button>
             <h2 id="nudge-title">Let’s find your perfect class</h2>
-            <p>Ten quick questions, about two minutes. We’ll match you to the class that fits your body.</p>
+            <p>Six quick questions, about a minute. We’ll suggest a class to start with.</p>
             <button type="button" className="btn btn-sun btn-wide" onClick={takeQuiz}>Take the quiz</button>
             <button type="button" className="link" onClick={dismiss}>Maybe later</button>
           </motion.div>

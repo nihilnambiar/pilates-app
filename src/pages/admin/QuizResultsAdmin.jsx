@@ -5,14 +5,14 @@ import { collection, onSnapshot, orderBy, query, doc, deleteDoc } from 'firebase
 import { db } from '../../services/firebase';
 import { Mail, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { CLASSES } from '../../content/quiz';
 
 const CLASS_COLORS = {
-  reformer: '#c9a84c', mat: '#7db87a', barre: '#f472b6',
-  power: '#e87a4a',    restore: '#38bdf8', prenatal: '#c084fc',
+  reformer: '#1e80c2', barrel: '#6f8f14', restore: '#2f8f6b', chair: '#c9551f', cadillac: '#8b4fd1', talk: '#c80a58',
 };
 const CLASS_LABELS = {
-  reformer: 'Reformer', mat: 'Mat Pilates', barre: 'Barre',
-  power: 'Power',       restore: 'Core & Restore', prenatal: 'Prenatal',
+  ...Object.fromEntries(Object.entries(CLASSES).map(([key, c]) => [key, c.name])),
+  talk: 'Pregnant: talk first',
 };
 
 export default function QuizResultsAdmin() {
@@ -158,12 +158,13 @@ export default function QuizResultsAdmin() {
                   </div>
                 </div>
 
-                {r.analysis && (
+                {(r.analysis || r.answers?.length > 0) && (
                   <details className="mt-3">
-                    <summary className="font-body text-xs text-[#6b6b5e] cursor-pointer hover:text-[#2d2420]">View AI analysis ↓</summary>
-                    <p className="font-body text-sm text-[#6b6b5e] mt-2 leading-relaxed bg-[#faf7f2] rounded-xl p-3">
-                      {r.analysis.replace(/\*\*/g, '')}
-                    </p>
+                    <summary className="font-body text-xs text-[#6b6b5e] cursor-pointer hover:text-[#2d2420]">View answers and result ↓</summary>
+                    <div className="font-body text-sm text-[#6b6b5e] mt-2 leading-relaxed bg-[#faf7f2] rounded-xl p-3">
+                      {r.answers?.map((a) => <p key={a.question}>{a.question} <strong>{a.answer}</strong></p>)}
+                      {r.analysis && <p className="mt-2">{r.analysis.replace(/\*\*/g, '')}</p>}
+                    </div>
                   </details>
                 )}
               </motion.div>

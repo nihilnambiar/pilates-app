@@ -19,7 +19,7 @@ A small studio with full Pilates apparatus (reformer, Cadillac, chair, barrel la
 
 ## Capabilities and Constraints
 - Trial booking form with live slot availability, plan carried over from pricing, optional deposit.
-- Ten-question quiz that recommends a class; AI chat assistant "Vigo"; WhatsApp button.
+- Six-question quiz that recommends a class (rules in `src/content/quiz.js`); AI chat assistant "Vigo"; WhatsApp button.
 - Public pages are pre-rendered for search; content must be readable before JavaScript runs.
 - Trials: Monday to Saturday mornings. Studio hours 8 AM to 1 PM and 5 PM to 8 PM, closed Sunday.
 - Nothing is published to the live site without the owner's approval.
