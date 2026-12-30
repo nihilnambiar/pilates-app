@@ -53,7 +53,7 @@ export const plans = [
     price:"₹10,000", sub:"12 sessions", perClass:"₹833 per session",  amount:10000,
     features:["All apparatus","Guided by trainer","Flexible scheduling","Valid for 30 days"],
     highlight:false },
-  { name:"Best Value",
+  { name:"Best Value", label:"Most popular", // `name` is stored with bookings and orders; `label` is what visitors see
     price:"₹16,000", sub:"22 sessions", perClass:"₹727 per session",  amount:16000,
     features:["All apparatus","Guided by trainer","Flexible scheduling","Valid for 45 days"],
     highlight:true,
@@ -88,7 +88,7 @@ export const faqs = [
 ];
 
 export const instructors = [
-  { name:"Diya Nambiar",  spec:"Reformer & Rehabilitation", photo:"/gallery/diya.jpeg",  years:"8 yrs experience", cert:"STOTT Pilates Certified" },
-  { name:"Manisha Kakde", spec:"Mat Pilates & Barre",       photo:"/gallery/manisha.jpeg", years:"6 yrs experience", cert:"Peak Pilates Certified" },
-  { name:"Rohit Shinde",  spec:"Power Pilates & Strength",  photo:"/gallery/rohit.jpeg",  years:"5 yrs experience", cert:"BASI Certified" },
+  { name:"Diya Nambiar",  spec:"Reformer & Rehabilitation", photo:"/photos/diya.jpg",  years:"8 yrs experience", cert:"STOTT Pilates Certified" },
+  { name:"Manisha Kakde", spec:"Mat Pilates & Barre",       photo:"/photos/manisha.jpg", years:"6 yrs experience", cert:"Peak Pilates Certified" },
+  { name:"Rohit Shinde",  spec:"Power Pilates & Strength",  photo:"/photos/rohit.jpg",  years:"5 yrs experience", cert:"BASI Certified" },
 ];

@@ -1,8 +1,6 @@
-// src/pages/TermsPage.jsx
-import { Link } from 'react-router-dom';
-
-const BODY  = "'Inter', 'DM Sans', sans-serif";
-const SERIF = "'Playfair Display', serif";
+import "../styles/site.css";
+import SiteHeader from "../components/site/SiteHeader";
+import SiteFooter from "../components/site/SiteFooter";
 
 const sections = [
   {
@@ -94,116 +92,39 @@ const sections = [
   },
 ];
 
+const contacts = [
+  { label: "Email", href: "mailto:hello@vigourpilates.com", text: "hello@vigourpilates.com" },
+  { label: "WhatsApp", href: "https://wa.me/917070211070", text: "7070211070" },
+  { label: "Website", href: "https://vigourpilates.com", text: "vigourpilates.com" },
+];
+
 export default function TermsPage() {
   return (
-    <div style={{ background: "#f9f7f4", minHeight: "100vh", fontFamily: BODY }}>
-
-      {/* Nav — identical to ComparePage */}
-      <div style={{ background: "#fff", borderBottom: "1px solid #e8e3dc", padding: "14px 24px", position: "sticky", top: 0, zIndex: 50 }}>
-        <div style={{ maxWidth: "1100px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <Link to="/">
-            <img src="/logo-small.png" alt="Vigour Pilates Studio" style={{ height: "30px", objectFit: "contain" }} />
-          </Link>
-          <Link to="/" style={{ fontFamily: BODY, fontSize: "13px", fontWeight: 500, color: "#888", textDecoration: "none" }}>
-            ← Back to home
-          </Link>
-        </div>
-      </div>
-
-      <div style={{ maxWidth: "860px", margin: "0 auto", padding: "60px 24px 100px" }}>
-
-        {/* Header */}
-        <div style={{ marginBottom: "48px", paddingBottom: "32px", borderBottom: "2px solid #e8e3dc" }}>
-          <p style={{ fontFamily: BODY, fontSize: "11px", fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", color: "#9DC230", marginBottom: "14px" }}>
-            Legal Document
+    <div className="site">
+      <SiteHeader />
+      <main className="wrap">
+        <div className="page">
+          <h1>Terms &amp; Conditions</h1>
+          <p className="soft" style={{ marginTop: 14 }}>Vigour Pilates Studio. Last updated April 2026</p>
+          <p className="big">
+            Welcome to Vigour Pilates Studio. By enrolling in our classes, purchasing a package, or using our services, you agree to the following Terms &amp; Conditions. Please read them carefully.
           </p>
-          <h1 style={{ fontFamily: SERIF, fontSize: "clamp(2rem,5vw,3.2rem)", fontWeight: 600, lineHeight: 1.15, color: "#1a1a1a", marginBottom: "12px" }}>
-            Terms &amp; Conditions
-          </h1>
-          <p style={{ fontFamily: BODY, fontSize: "14px", color: "#999", fontWeight: 400 }}>
-            Vigour Pilates Studio &nbsp;·&nbsp; Last updated: April 2026
-          </p>
-        </div>
-
-        {/* Intro */}
-        <p style={{ fontFamily: BODY, fontSize: "15px", lineHeight: 1.85, color: "#444", marginBottom: "52px", padding: "20px 24px", background: "#fff", borderRadius: "12px", border: "1px solid #e8e3dc", borderLeft: "3px solid #9DC230" }}>
-          Welcome to Vigour Pilates Studio. By enrolling in our classes, purchasing a package, or using our services, you agree to the following Terms &amp; Conditions. Please read them carefully.
-        </p>
-
-        {/* Sections */}
-        <div>
-          {sections.map((s, idx) => (
-            <div key={s.title} style={{ padding: "36px 0", borderBottom: "1px solid #e8e3dc" }}>
-              <h2 style={{
-                fontFamily: BODY,
-                fontSize: "15px",
-                fontWeight: 700,
-                letterSpacing: "0.01em",
-                color: "#1a1a1a",
-                marginBottom: "18px",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-              }}>
-                <span style={{
-                  display: "inline-flex", alignItems: "center", justifyContent: "center",
-                  width: "28px", height: "28px", borderRadius: "8px",
-                  background: "#f0f5e8", color: "#6a9a10",
-                  fontSize: "12px", fontWeight: 700, flexShrink: 0,
-                }}>
-                  {idx + 1}
-                </span>
-                {s.title}
-              </h2>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "12px" }}>
-                {s.items.map((item, i) => (
-                  <li key={i} style={{ display: "flex", gap: "14px", alignItems: "flex-start" }}>
-                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#9DC230", flexShrink: 0, marginTop: "9px" }} />
-                    <span style={{ fontFamily: BODY, fontSize: "15px", lineHeight: 1.75, color: "#555", fontWeight: 400 }}>
-                      {item}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {sections.map((s, i) => (
+            <section key={s.title}>
+              <h2>{i + 1}. {s.title}</h2>
+              <ul className="bullets">{s.items.map((item) => <li key={item}>{item}</li>)}</ul>
+            </section>
           ))}
+          <section>
+            <h2>{sections.length + 1}. Contact information</h2>
+            <dl>{contacts.map((c) => <div key={c.label}><dt>{c.label}</dt><dd><a href={c.href} className="link">{c.text}</a></dd></div>)}</dl>
+          </section>
+          <section>
+            <p>By enrolling in our services, you confirm that you have read, understood, and agreed to these Terms &amp; Conditions.</p>
+          </section>
         </div>
-
-        {/* Contact */}
-        <div style={{ marginTop: "48px", padding: "32px", borderRadius: "16px", background: "#fff", border: "1px solid #e8e3dc" }}>
-          <h2 style={{
-            fontFamily: BODY, fontSize: "15px", fontWeight: 700, color: "#1a1a1a",
-            marginBottom: "20px", display: "flex", alignItems: "center", gap: "10px",
-          }}>
-            <span style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-              width: "28px", height: "28px", borderRadius: "8px",
-              background: "#e8f0fb", color: "#1E80C2",
-              fontSize: "12px", fontWeight: 700, flexShrink: 0,
-            }}>12</span>
-            Contact Information
-          </h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {[
-              { icon: "✉",  label: "Email",     href: "mailto:hello@vigourpilates.com", text: "hello@vigourpilates.com" },
-              { icon: "💬", label: "WhatsApp",  href: "https://wa.me/917070211070",     text: "7070211070" },
-              { icon: "🌐", label: "Website",   href: "https://vigourpilates.com",      text: "vigourpilates.com" },
-            ].map(c => (
-              <div key={c.label} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <span style={{ fontSize: "16px", width: "24px", textAlign: "center" }}>{c.icon}</span>
-                <span style={{ fontFamily: BODY, fontSize: "14px", color: "#888", width: "80px" }}>{c.label}</span>
-                <a href={c.href} style={{ fontFamily: BODY, fontSize: "14px", color: "#1E80C2", textDecoration: "none", fontWeight: 500 }}>{c.text}</a>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Footer note */}
-        <p style={{ marginTop: "48px", fontFamily: BODY, fontSize: "13px", color: "#aaa", lineHeight: 1.8, textAlign: "center", fontWeight: 400 }}>
-          By enrolling in our services, you confirm that you have read, understood, and agreed to these Terms &amp; Conditions.
-          <br /><strong style={{ color: "#888" }}>Vigour Pilates Studio</strong>
-        </p>
-      </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

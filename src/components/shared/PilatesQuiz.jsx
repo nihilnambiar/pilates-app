@@ -1,6 +1,4 @@
 import { lazy, Suspense, useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, ArrowLeft, Sparkles, Mail, CheckCircle, ChevronRight } from "lucide-react";
 import { track } from "../../utils/analytics";
 import { normalizeIndianMobile, PHONE_ERROR } from "../../utils/phone";
 
@@ -9,18 +7,6 @@ const ResultRadar = lazy(() => import("./ResultRadar"));
 const saveQuizResult = (data) => import("../../services/firestore").then((m) => m.saveQuizResult(data));
 
 const PROGRESS_KEY = "vigour_quiz_progress";
-
-const C = {
-  black:  "#0d0d0d",
-  forest: "#0a1e32",
-  green:  "#1a3d6b",
-  lime:   "#9DC230",
-  gold:   "#1E80C2",
-  ivory:  "#f0f5fa",
-  cream:  "#f5f8fc",
-  white:  "#ffffff",
-  muted:  "#6b7a8d",
-};
 
 const QUESTIONS = [
   {
@@ -126,11 +112,11 @@ const QUESTIONS = [
 ];
 
 const CLASS_INFO = {
-  reformer: { name: "Reformer",                 emoji: "⚡", color: "#1E80C2", desc: "Full-body resistance on Balanced Body reformers — the gold standard of Pilates." },
-  barrel:   { name: "Barrel Ladder",            emoji: "🌀", color: "#9DC230", desc: "Spinal articulation, flexibility & full-body control — perfect for all levels." },
-  restore:  { name: "Core & Restore",           emoji: "🌿", color: "#88c8a8", desc: "Deep core work combined with therapeutic stretching — healing from the inside out." },
-  chair:    { name: "Chair Pilates",            emoji: "🔥", color: "#e87a4a", desc: "High-intensity challenge using the Pilates chair — for those ready to push their limits." },
-  cadillac: { name: "Cadillac Machine Pilates", emoji: "✨", color: "#c084fc", desc: "Full-body conditioning on the Cadillac apparatus — elegant, effective, all levels." },
+  reformer: { name: "Reformer",                 desc: "Full-body resistance on Balanced Body reformers." },
+  barrel:   { name: "Barrel Ladder",            desc: "Spinal articulation, flexibility & full-body control, for all levels." },
+  restore:  { name: "Core & Restore",           desc: "Deep core work combined with therapeutic stretching." },
+  chair:    { name: "Chair Pilates",            desc: "High-intensity challenge using the Pilates chair, for people who want to push themselves." },
+  cadillac: { name: "Cadillac Machine Pilates", desc: "Full-body conditioning on the Cadillac apparatus, for all levels." },
 };
 
 function scoreAnswers(answers) {
@@ -146,14 +132,16 @@ function getTopClass(scores) {
   return Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
 }
 
+// Each profile line averages the two classes that train it most.
 function buildRadarData(scores) {
   const max = Math.max(...Object.values(scores), 1);
+  const of = (a, b) => Math.round(((scores[a] + scores[b]) / (2 * max)) * 100);
   return [
-    { subject: "Strength",    value: Math.round(((scores.power || 0) + (scores.reformer || 0)) / (2 * max) * 100) },
-    { subject: "Flexibility", value: Math.round(((scores.mat || 0) + (scores.barre || 0)) / (2 * max) * 100) },
-    { subject: "Recovery",    value: Math.round(((scores.restore || 0) + (scores.prenatal || 0)) / (2 * max) * 100) },
-    { subject: "Endurance",   value: Math.round(((scores.power || 0) + (scores.mat || 0)) / (2 * max) * 100) },
-    { subject: "Grace",       value: Math.round(((scores.barre || 0) + (scores.prenatal || 0)) / (2 * max) * 100) },
+    { subject: "Strength",    value: of("chair", "reformer") },
+    { subject: "Flexibility", value: of("barrel", "cadillac") },
+    { subject: "Recovery",    value: of("restore", "barrel") },
+    { subject: "Endurance",   value: of("chair", "cadillac") },
+    { subject: "Control",     value: of("reformer", "cadillac") },
   ];
 }
 
@@ -189,82 +177,43 @@ function ContactStep({ onSubmit, onSkip }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <h3 className="font-display font-semibold leading-snug"
-        style={{ color: C.white, fontSize: "clamp(1.5rem,3.5vw,2.2rem)" }}>
-        Your result is ready. Where should we reach you?
-      </h3>
+    <form onSubmit={submit} className="form">
+      <h3 className="full">Your result is ready. Where should we reach you?</h3>
       {[
-        { key: "name",  label: "Name *",                     type: "text",  auto: "name",  ph: "Your name", required: true },
-        { key: "phone", label: "Mobile number (WhatsApp) *", type: "tel",   auto: "tel",   ph: "+91 98765 43210", required: true },
-        { key: "email", label: "Email (optional, to get the full report)", type: "email", auto: "email", ph: "you@example.com" },
+        { key: "name",  label: "Name",                     type: "text",  auto: "name",  required: true },
+        { key: "phone", label: "Mobile number (WhatsApp)", type: "tel",   auto: "tel",   ph: "+91 98765 43210", required: true },
+        { key: "email", label: "Email (optional, to get the full report)", type: "email", auto: "email", full: true },
       ].map(f => (
-        <div key={f.key}>
-          <label htmlFor={`quiz-${f.key}`} className="block font-body text-sm mb-2" style={{ color: "rgba(255,255,255,0.6)" }}>{f.label}</label>
+        <div key={f.key} className={f.full ? "full" : undefined}>
+          <label htmlFor={`quiz-${f.key}`} className="field-label">{f.label}</label>
           <input id={`quiz-${f.key}`} name={f.auto} type={f.type} autoComplete={f.auto} placeholder={f.ph} required={f.required}
-            value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
-            className="w-full px-4 py-3 rounded-xl font-body text-sm outline-none border focus:border-[#1E80C2]"
-            style={{ background: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.12)", color: C.white }} />
+            value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} className="field" />
         </div>
       ))}
-      {error && <p role="alert" className="font-body text-xs" style={{ color: "#e87a7a" }}>{error}</p>}
-      <button type="submit" className="flex items-center justify-center gap-2 w-full px-5 py-3.5 rounded-xl font-body font-semibold text-sm"
-        style={{ background: C.gold, color: C.black }}>
-        <Sparkles size={16} /> Show my result
-      </button>
-      <p className="font-body text-xs text-center" style={{ color: "rgba(255,255,255,0.45)" }}>
-        The studio may call or WhatsApp you about your result.{" "}
-        <button type="button" onClick={onSkip} className="underline">Skip and see my result</button>
-      </p>
+      <div className="full">
+        {error && <p role="alert" className="error mb-3">{error}</p>}
+        <button type="submit" className="btn">Show my result</button>
+        <p className="hint">
+          The studio may call or WhatsApp you about your result.{" "}
+          <button type="button" onClick={onSkip} className="link">Skip and see my result</button>
+        </p>
+      </div>
     </form>
   );
 }
 
-// ── Question slide ────────────────────────────────────────────
-function QuestionSlide({ q, index, total, selected, onSelect }) {
+// ── One question ──────────────────────────────────────────────
+function Question({ q, index, total, selected, onSelect }) {
   return (
-    <motion.div key={q.id}
-      initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: "easeInOut" }}>
-
-      <p className="font-body text-xs tracking-widest uppercase mb-3"
-        style={{ color: "rgba(30,128,194,0.7)", letterSpacing: "0.2em" }}>
-        Question {index + 1} of {total}
-      </p>
-      <h3 className="font-display font-semibold mb-8 leading-snug"
-        style={{ color: C.white, fontSize: "clamp(1.5rem,3.5vw,2.2rem)" }}>
-        {q.q}
-      </h3>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {q.options.map((opt, i) => {
-          const active = selected?.label === opt.label;
-          return (
-            <motion.button key={i} onClick={() => onSelect(opt)}
-              whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-              className="text-left px-5 py-4 rounded-2xl border transition-all duration-200 font-body text-sm"
-              style={{
-                background: active ? "rgba(30,128,194,0.15)" : "rgba(255,255,255,0.04)",
-                borderColor: active ? C.gold : "rgba(255,255,255,0.1)",
-                color: active ? C.gold : "rgba(255,255,255,0.75)",
-                boxShadow: active ? `0 0 0 1px ${C.gold}` : "none",
-              }}>
-              <span className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full border flex-shrink-0 flex items-center justify-center text-xs"
-                  style={{
-                    borderColor: active ? C.gold : "rgba(255,255,255,0.2)",
-                    background: active ? C.gold : "transparent",
-                    color: active ? C.black : "rgba(255,255,255,0.4)",
-                  }}>
-                  {active ? "✓" : String.fromCharCode(65 + i)}
-                </span>
-                {opt.label}
-              </span>
-            </motion.button>
-          );
-        })}
+    <div>
+      <p className="soft">Question {index + 1} of {total}</p>
+      <h3>{q.q}</h3>
+      <div className="quiz-options">
+        {q.options.map((opt) => (
+          <button key={opt.label} type="button" aria-pressed={selected?.label === opt.label} onClick={() => onSelect(opt)}>{opt.label}</button>
+        ))}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -303,99 +252,39 @@ function ResultsView({ topClass, analysis, radarData, contact, emailed }) {
   }, []);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-
-      {/* Top recommendation card */}
-      <div className="rounded-3xl p-6 mb-6 border"
-        style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(30,128,194,0.25)" }}>
-        <p className="font-body text-xs tracking-widest uppercase mb-3"
-          style={{ color: "rgba(30,128,194,0.7)", letterSpacing: "0.2em" }}>Your perfect match</p>
-        <div className="flex items-center gap-4 mb-3">
-          <span style={{ fontSize: "2.5rem" }}>{cls.emoji}</span>
-          <div>
-            <h3 className="font-display font-semibold text-2xl" style={{ color: C.white }}>{cls.name}</h3>
-            <p className="font-body text-sm mt-0.5" style={{ color: "rgba(255,255,255,0.5)" }}>{cls.desc}</p>
-          </div>
-        </div>
+    <div className="quiz-result">
+      <div className="full">
+        <p className="soft">We suggest you start with</p>
+        <h3>{cls.name}</h3>
       </div>
-
-      {/* Radar chart + AI analysis — stacked on mobile, side-by-side on desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-
-        {/* Radar */}
-        <div className="rounded-3xl p-6 border" style={{ background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)" }}>
-          <p className="font-body text-xs tracking-widest uppercase mb-4" style={{ color: C.lime, letterSpacing: "0.2em" }}>Your fitness profile</p>
-          <Suspense fallback={<div style={{ height: 220 }} />}><ResultRadar data={radarData} color={C.gold} /></Suspense>
-        </div>
-
-        {/* AI Analysis */}
-        <div className="rounded-3xl p-6 border overflow-auto" style={{ background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", maxHeight: "320px" }}>
-          <p className="font-body text-xs tracking-widest uppercase mb-4" style={{ color: C.lime, letterSpacing: "0.2em" }}>Your personal assessment</p>
-          {sections.length > 0 ? sections.map((s, i) => (
-            <div key={i} className="mb-4">
-              <p className="font-body font-semibold text-sm mb-1" style={{ color: C.gold }}>{s.heading}</p>
-              <p className="font-body text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.65)" }}>{s.body}</p>
-            </div>
-          )) : (
-            <p className="font-body text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.65)" }}>{analysis}</p>
-          )}
-        </div>
+      <div>
+        <h4 className="field-label">Why this class</h4>
+        {sections.length > 0 ? sections.map((s, i) => (
+          <p key={i} className="mb-3"><strong>{s.heading}</strong> {s.body}</p>
+        )) : <p>{analysis}</p>}
+        <a href="#trial" className="btn mt-6">Book a trial, ₹1,000</a>
       </div>
-
-      {/* Email capture */}
-      <div className="rounded-3xl p-6 border" style={{ background: "rgba(30,128,194,0.06)", borderColor: "rgba(30,128,194,0.2)" }}>
+      <div>
+        <h4 className="field-label">What your answers point to</h4>
+        <Suspense fallback={<div style={{ height: 220 }} />}><ResultRadar data={radarData} color="var(--vp-blue)" /></Suspense>
+      </div>
+      <div className="full">
         {sent ? (
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-            className="flex items-center gap-3 py-2">
-            <CheckCircle size={22} style={{ color: C.lime }} />
-            <div>
-              <p className="font-body font-semibold text-sm" style={{ color: C.white }}>Results sent to {email}</p>
-              <p className="font-body text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>Check your inbox — book your trial today!</p>
-            </div>
-          </motion.div>
+          <p role="status"><strong>Results sent to {email}.</strong> Check your inbox.</p>
         ) : (
-          <>
-            <div className="flex items-center gap-2 mb-4">
-              <Mail size={16} style={{ color: C.gold }} />
-              <p className="font-body font-semibold text-sm" style={{ color: C.white }}>Get your full report by email</p>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); handleSend(); }}>
+            <h4 className="full field-label">Get your full report by email</h4>
+            <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" aria-label="Your name" className="field" />
+            <input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Email" type="email" className="field" />
+            <div className="full">
+              <button type="submit" disabled={sending} className="btn btn-plain">{sending ? "Sending…" : "Email my result"}</button>
+              {emailError && <p role="alert" className="hint error">{emailError}</p>}
+              <p className="hint">Your email is only used to send this report.</p>
             </div>
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <input value={name} onChange={e => setName(e.target.value)}
-                  placeholder="Your name"
-                  className="flex-1 px-4 py-3 rounded-xl font-body text-sm outline-none border"
-                  style={{ background: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.12)", color: C.white }} />
-                <input value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="your@email.com" type="email"
-                  className="flex-1 px-4 py-3 rounded-xl font-body text-sm outline-none border"
-                  style={{ background: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.12)", color: C.white }} />
-              </div>
-              <button onClick={handleSend} disabled={sending}
-                className="flex items-center justify-center gap-2 w-full px-5 py-3.5 rounded-xl font-body font-semibold text-sm transition-all"
-                style={{ background: sending ? "rgba(30,128,194,0.4)" : C.gold, color: C.black }}>
-                {sending ? "Sending…" : <><span>Send my results</span><ChevronRight size={16}/></>}
-              </button>
-            </div>
-            {emailError && <p className="font-body text-xs mt-2" style={{ color: "#e87a7a" }}>{emailError}</p>}
-            <p className="font-body text-xs mt-3" style={{ color: "rgba(255,255,255,0.25)" }}>
-              Your email is only used to send this report. No spam, ever.
-            </p>
-          </>
+          </form>
         )}
       </div>
-
-      {/* CTA */}
-      <div className="text-center mt-6">
-        <a href="#trial"
-          className="inline-flex items-center gap-2 font-body font-semibold px-8 py-4 rounded-2xl transition-all"
-          style={{ background: C.gold, color: C.black, boxShadow: "0 8px 30px rgba(30,128,194,0.35)", fontSize: "15px" }}>
-          Book a Trial — ₹1,000 <ArrowRight size={18} />
-        </a>
-        <p className="font-body text-xs mt-3" style={{ color: "rgba(255,255,255,0.3)" }}>
-          One class. Real instructors. Feel the difference.
-        </p>
-      </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -483,139 +372,33 @@ export default function PilatesQuiz() {
   };
 
   return (
-    <section id="quiz"
-      style={{ background: `linear-gradient(160deg, ${C.forest} 0%, #0d1f10 40%, ${C.black} 100%)`,
-        padding: "100px 24px", position: "relative", overflow: "hidden" }}>
+    <section id="quiz" className="section">
+      <div className="wrap split">
+        <div>
+          <h2>Which class suits you?</h2>
+          <p className="lede">Ten questions, about two minutes. You’ll get a suggestion on screen, and by email if you want it.</p>
+        </div>
 
-      {/* Ambient orbs */}
-      <div className="absolute pointer-events-none" style={{
-        width: "600px", height: "600px", borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(26,61,107,0.2) 0%, transparent 70%)",
-        top: "-200px", right: "-100px", filter: "blur(80px)"
-      }} />
-      <div className="absolute pointer-events-none" style={{
-        width: "400px", height: "400px", borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(30,128,194,0.08) 0%, transparent 70%)",
-        bottom: "0", left: "-100px", filter: "blur(60px)"
-      }} />
-
-      <div className="max-w-2xl mx-auto relative">
-
-        {/* Header */}
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }} className="mb-10">
-          <p className="font-body text-xs tracking-widest uppercase mb-3"
-            style={{ color: "rgba(30,128,194,0.7)", letterSpacing: "0.2em" }}>Personalised for you</p>
-          <h2 className="font-display font-semibold leading-none"
-            style={{ color: C.white, fontSize: "clamp(2.5rem,6vw,4rem)" }}>
-            Find your<br /><em style={{ fontStyle: "italic", color: C.gold }}>perfect class</em>
-          </h2>
-          <p className="font-body text-sm mt-4" style={{ color: "rgba(255,255,255,0.4)" }}>
-            10 questions · 2 minutes · Your result on screen, with an optional email copy
-          </p>
-          <p className="font-body text-xs mt-2" style={{color:"rgba(157,194,48,0.6)"}}>
-            ✓ Includes a personalised class recommendation
-          </p>
-        </motion.div>
-
-        {/* Card */}
-        <div className="rounded-4xl border p-8 md:p-10"
-          style={{ background: "rgba(255,255,255,0.03)", backdropFilter: "blur(20px)",
-            borderColor: "rgba(255,255,255,0.07)" }}>
-
-          {/* Progress bar — only during quiz */}
-          {phase === "quiz" && (
-            <div className="mb-8">
-              <div className="h-1 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.07)" }}>
-                <motion.div className="h-full rounded-full"
-                  style={{ background: `linear-gradient(90deg, ${C.green}, ${C.gold})` }}
-                  animate={{ width: `${progress}%` }}
-                  transition={{ duration: 0.4, ease: "easeOut" }} />
-              </div>
-            </div>
-          )}
-
-          {/* States */}
+        <div className="quiz-box">
           {phase === "quiz" && (
             <>
-              <AnimatePresence mode="wait">
-                <QuestionSlide
-                  key={current}
-                  q={QUESTIONS[current]}
-                  index={current}
-                  total={QUESTIONS.length}
-                  selected={answers[current]}
-                  onSelect={selectAnswer}
-                />
-              </AnimatePresence>
-
-              {/* Navigation */}
-              <div className="flex items-center justify-between mt-8">
-                <button onClick={goBack} disabled={current === 0}
-                  className="flex items-center gap-2 font-body text-sm px-4 py-2 rounded-xl transition-all"
-                  style={{ color: current === 0 ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.5)",
-                    cursor: current === 0 ? "not-allowed" : "pointer" }}>
-                  <ArrowLeft size={16} /> Back
-                </button>
-
-                <button onClick={goNext} disabled={!answers[current]}
-                  className="flex items-center gap-2 font-body font-semibold px-6 py-3 rounded-2xl transition-all"
-                  style={{
-                    background: answers[current] ? C.gold : "rgba(255,255,255,0.07)",
-                    color: answers[current] ? C.black : "rgba(255,255,255,0.2)",
-                    cursor: answers[current] ? "pointer" : "not-allowed",
-                    boxShadow: answers[current] ? "0 6px 20px rgba(30,128,194,0.3)" : "none",
-                  }}>
-                  {current === QUESTIONS.length - 1 ? (
-                    <><Sparkles size={16} /> See My Results</>
-                  ) : (
-                    <>Next <ArrowRight size={16} /></>
-                  )}
+              <div className="quiz-bar"><i style={{ transform: `scaleX(${progress / 100})` }} /></div>
+              <Question q={QUESTIONS[current]} index={current} total={QUESTIONS.length} selected={answers[current]} onSelect={selectAnswer} />
+              <div className="quiz-nav">
+                <button type="button" onClick={goBack} disabled={current === 0} className="btn btn-plain">Back</button>
+                <button type="button" onClick={goNext} disabled={!answers[current]} className="btn">
+                  {current === QUESTIONS.length - 1 ? "See my result" : "Next"}
                 </button>
               </div>
             </>
           )}
 
           {phase === "contact" && <ContactStep onSubmit={showResult} onSkip={() => showResult(null)} />}
-
-          {phase === "analyzing" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              className="py-16 flex flex-col items-center gap-6 text-center">
-              <motion.div animate={{ rotate: 360 }} transition={{ duration: 2, repeat: Infinity, ease: "linear" }}>
-                <Sparkles size={36} style={{ color: C.gold }} />
-              </motion.div>
-              <div>
-                <p className="font-display font-semibold text-xl mb-2" style={{ color: C.white }}>
-                  Analysing your profile…
-                </p>
-                <p className="font-body text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>
-                  Our AI is building your personalised report
-                </p>
-              </div>
-              {analysis && (
-                <p className="font-body text-xs max-w-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.3)" }}>
-                  {analysis.slice(0, 120)}…
-                </p>
-              )}
-            </motion.div>
-          )}
-
+          {phase === "analyzing" && <p role="status">Working out your result…</p>}
           {phase === "results" && (
             <>
-              <ResultsView
-                topClass={topClass}
-                analysis={analysis}
-                radarData={radarData}
-                contact={contact}
-                emailed={emailed}
-              />
-              <button onClick={restart}
-                className="mt-6 font-body text-xs transition-colors"
-                style={{ color: "rgba(255,255,255,0.2)", display: "block", margin: "24px auto 0" }}
-                onMouseEnter={e => e.target.style.color = "rgba(255,255,255,0.5)"}
-                onMouseLeave={e => e.target.style.color = "rgba(255,255,255,0.2)"}>
-                Retake the quiz →
-              </button>
+              <ResultsView topClass={topClass} analysis={analysis} radarData={radarData} contact={contact} emailed={emailed} />
+              <button type="button" onClick={restart} className="link mt-6">Take the quiz again</button>
             </>
           )}
         </div>
