@@ -23,9 +23,10 @@ export default function Goals() {
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-8 lg:gap-16">
-        <img src="/photos/chair.jpg" srcSet="/photos/chair-720.jpg 720w, /photos/chair.jpg 1010w" sizes="(min-width: 1024px) 500px, 100vw"
-          width="1010" height="1066" loading="lazy" alt="A woman balancing on a Pilates chair at the Vigour studio"
-          className="w-full aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-0 object-cover object-[50%_0%] lg:object-center rounded-lg" />
+        {/* Three stacked photos in one file. Wide slots below lg show only the middle one. */}
+        <img src="/photos/studio.jpg" srcSet="/photos/studio-720.jpg 720w, /photos/studio.jpg 1024w" sizes="(min-width: 1024px) 560px, 100vw"
+          width="1024" height="1536" loading="lazy" alt="Pilates reformers, a Cadillac, a chair and a barrel in warm light"
+          className="w-full aspect-[2.06/1] lg:aspect-auto lg:h-full lg:min-h-0 object-cover object-center rounded-lg" />
 
         <div>
           <ul className="border-b border-[#cfd9e4]">
