@@ -1198,18 +1198,6 @@ export default function LandingPage() {
             <span className="font-body text-xs" style={{color:"rgba(255,255,255,0.35)"}}>No commitment required</span>
           </div>
 
-          {/* Stats bar */}
-          <div
-            className="hero-in grid grid-cols-3 gap-4 md:flex md:justify-center md:gap-16 mt-10 pt-8 border-t w-full px-6 max-w-2xl"
-            style={{animationDelay:"0.65s", borderColor:"rgba(255,255,255,0.1)"}}>
-            {[["200+","Members"],[String(instructors.length),"Expert trainers"],[`${RATING}★`,"Google rating"]].map(([v,l])=>(
-              <div key={l} className="text-center">
-                <p className="font-display text-3xl font-semibold" style={{color:C.gold}}>{v}</p>
-                <p className="font-body text-xs mt-1 tracking-wider uppercase" style={{color:"rgba(255,255,255,0.4)"}}>{l}</p>
-              </div>
-            ))}
-          </div>
-
           <motion.div className="mt-8" animate={{y:[0,8,0]}} transition={{duration:2,repeat:Infinity}}>
             <ChevronDown size={28} className="mx-auto" style={{color:"rgba(30,128,194,0.5)"}}/>
           </motion.div>
