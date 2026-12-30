@@ -1,32 +1,17 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ArrowRight } from "lucide-react";
+import { X } from "lucide-react";
+import Kite, { KITE as K } from "../site/Kite";
 import { claimPopupSlot, releasePopupSlot } from "./popupGate";
-
-const GOLD   = "#1E80C2";
-const FOREST = "#0a1e32";
 
 const ACTIVE_MS   = 10000;                    // 10s of genuinely active (tab-visible) time
 const SNOOZE_MS   = 1000 * 60 * 60 * 24 * 7;  // don't re-nag for a week after a dismissal
 // Versioned so a redesign of the nudge (copy, layout, whatever) resets
 // everyone's snooze automatically — bump this instead of asking anyone
 // to clear localStorage by hand.
-const NUDGE_VERSION = 2;
+const NUDGE_VERSION = 3;
 const SNOOZE_KEY  = `vg_quiz_nudge_seen_v${NUDGE_VERSION}`;
 const RESULT_KEY  = "vigour_quiz_result";     // set by PilatesQuiz on completion
-
-// Small line-art figure, matching the mark used elsewhere on the site.
-function PilatesMark({ size = 20 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="3.5" r="2" fill={GOLD} opacity="0.9"/>
-      <path d="M12 5.5 L10 13 L8 18" stroke={GOLD} strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/>
-      <path d="M12 8 L17 5" stroke={GOLD} strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/>
-      <path d="M11 10 L7 13" stroke={GOLD} strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/>
-      <path d="M10 13 L14 19" stroke={GOLD} strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/>
-    </svg>
-  );
-}
 
 export default function QuizNudge() {
   const [visible, setVisible] = useState(false);
@@ -91,105 +76,42 @@ export default function QuizNudge() {
     document.getElementById("quiz")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  // Keyboard users land on the card, and Escape puts it away.
+  const cardRef = useRef(null);
+  useEffect(() => {
+    if (!visible) return;
+    const before = document.activeElement;
+    cardRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") return dismiss();
+      if (e.key !== "Tab") return;
+      const stops = cardRef.current.querySelectorAll("button");
+      const first = stops[0], last = stops[stops.length - 1];
+      if (e.shiftKey ? [first, cardRef.current].includes(document.activeElement) : document.activeElement === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); before?.focus?.({ preventScroll: true }); };
+  }, [visible]);
+
   return (
     <AnimatePresence>
       {visible && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-md"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-            onClick={dismiss}
-          />
-
-          {/* Card */}
-          <motion.div
-            className="fixed inset-0 z-[101] flex items-center justify-center p-4"
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.97 }}
-            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <div
-              className="relative w-full max-w-[460px] rounded-[28px] overflow-hidden"
-              style={{
-                background: `linear-gradient(160deg, ${FOREST} 0%, #0d1f2e 55%, #0d0d0d 100%)`,
-                border: "1px solid rgba(30,128,194,0.22)",
-                boxShadow: "0 40px 100px rgba(0,0,0,0.55), 0 8px 24px rgba(0,0,0,0.3)",
-              }}
-              onClick={e => e.stopPropagation()}
-            >
-              {/* Ambient glow */}
-              <div className="absolute -top-20 -right-16 w-64 h-64 rounded-full pointer-events-none"
-                style={{ background: `radial-gradient(circle, ${GOLD} 0%, transparent 70%)`, opacity: 0.18 }}/>
-              <div className="absolute -bottom-24 -left-16 w-56 h-56 rounded-full pointer-events-none"
-                style={{ background: `radial-gradient(circle, ${GOLD} 0%, transparent 70%)`, opacity: 0.1 }}/>
-
-              <button
-                onClick={dismiss}
-                aria-label="Dismiss"
-                className="absolute top-5 right-5 w-9 h-9 rounded-full flex items-center justify-center z-10"
-                style={{ background: "rgba(255,255,255,0.08)" }}
-              >
-                <X size={14} color="rgba(255,255,255,0.65)" strokeWidth={2.5}/>
-              </button>
-
-              <div className="relative" style={{ padding: "56px 40px 40px" }}>
-                <div className="flex items-center gap-2.5 mb-7">
-                  <PilatesMark/>
-                  <span style={{
-                    fontFamily: "DM Sans,sans-serif", fontSize: 11, fontWeight: 700,
-                    letterSpacing: "0.22em", textTransform: "uppercase", color: "rgba(30,128,194,0.9)",
-                  }}>
-                    2-Minute Quiz
-                  </span>
-                </div>
-
-                <h2 style={{
-                  fontFamily: "'Playfair Display',Georgia,serif", fontWeight: 600,
-                  fontSize: "clamp(30px,5vw,40px)", lineHeight: 1.15, color: "#fff",
-                  margin: "0 0 18px", letterSpacing: "-0.01em",
-                }}>
-                  Let's find your<br/>
-                  <em style={{ fontStyle: "italic", color: GOLD }}>perfect class.</em>
-                </h2>
-
-                <p className="font-accent italic" style={{
-                  fontSize: 18, lineHeight: 1.6, color: "rgba(255,255,255,0.55)",
-                  margin: "0 0 34px", maxWidth: 360,
-                }}>
-                  Answer a few quick questions and we'll match you to the class that actually fits your body, right now.
-                </p>
-
-                <button
-                  onClick={takeQuiz}
-                  className="w-full flex items-center justify-center gap-2 font-body font-semibold rounded-2xl active:scale-[0.98]"
-                  style={{
-                    background: GOLD, color: "#0d0d0d", padding: "16px 0", fontSize: 15,
-                    border: "none", cursor: "pointer", transition: "transform 0.15s, opacity 0.15s",
-                    boxShadow: `0 12px 32px rgba(30,128,194,0.4)`,
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.opacity = "0.92"}
-                  onMouseLeave={e => e.currentTarget.style.opacity = "1"}
-                >
-                  Take the Quiz <ArrowRight size={17}/>
-                </button>
-
-                <button
-                  onClick={dismiss}
-                  className="w-full text-center font-body"
-                  style={{
-                    marginTop: 16, fontSize: 13, color: "rgba(255,255,255,0.35)",
-                    background: "none", border: "none", cursor: "pointer",
-                  }}
-                >
-                  Maybe later
-                </button>
-              </div>
-            </div>
+        <motion.div className="nudge" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
+          onClick={(e) => { if (e.target === e.currentTarget) dismiss(); }}>
+          <motion.div className="nudge-card" ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="nudge-title"
+            initial={{ y: 60, rotate: -3 }} animate={{ y: 0, rotate: 0 }} exit={{ y: 40 }}
+            transition={{ type: "spring", stiffness: 210, damping: 17 }}>
+            <Kite className="nudge-kite" colors={[K.marigold, K.blue, K.lime, K.orange, K.marigold]} style={{ "--tilt": "16deg" }} />
+            <button type="button" className="nudge-close" onClick={dismiss} aria-label="Close"><X size={20} aria-hidden="true" /></button>
+            <h2 id="nudge-title">Let’s find your perfect class</h2>
+            <p>Ten quick questions, about two minutes. We’ll match you to the class that fits your body.</p>
+            <button type="button" className="btn btn-sun btn-wide" onClick={takeQuiz}>Take the quiz</button>
+            <button type="button" className="link" onClick={dismiss}>Maybe later</button>
           </motion.div>
-        </>
+        </motion.div>
       )}
     </AnimatePresence>
   );

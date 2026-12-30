@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 // Loads the poster as the video gets near, and the video itself once on screen.
 // Pauses again when it leaves, so off-screen clips cost nothing.
-export default function LazyVideo({ src, poster, label, style }) {
+export default function LazyVideo({ src, poster, label, style, priority = false }) {
   const ref = useRef(null);
-  const [near, setNear] = useState(false);
+  const [near, setNear] = useState(priority);
   const [seen, setSeen] = useState(false);
 
   useEffect(() => {

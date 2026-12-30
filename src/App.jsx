@@ -42,8 +42,8 @@ const AdminLayout          = lazy(() => import('./components/layout/AdminLayout'
 // lazy route chunk downloads, never on the landing page itself.
 function RouteFallback() {
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0d0d0d' }}>
-      <div style={{ width: 28, height: 28, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.15)', borderTopColor: '#1E80C2', animation: 'spin 0.8s linear infinite' }} />
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff7fb' }}>
+      <div style={{ width: 28, height: 28, borderRadius: '50%', border: '3px solid #dfe9ff', borderTopColor: '#0b57d0', animation: 'spin 0.8s linear infinite' }} />
       <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg); } }` }} />
     </div>
   );

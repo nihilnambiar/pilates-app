@@ -2,13 +2,13 @@
    at full size and clipped down to the launcher's shape, so opening never
    reflows the text and can be reversed halfway through. */
 .vchat {
-  --navy: #0a1e32;
-  --blue: #1a3d6b;
-  --page: #ffffff;
-  --tint: #e9f0f7;
+  --navy: #081a4a;
+  --blue: #0b57d0;
+  --page: #fff7fb;
+  --tint: #dfe9ff;
   --line: rgba(10, 30, 50, 0.14);
-  --text: #14202c;
-  --soft: #55636f;
+  --text: #081a4a;
+  --soft: #3a4770;
   --launch-w: 56px;
   --launch-h: 56px;
   --fold: cubic-bezier(0.32, 0.72, 0, 1);
@@ -22,7 +22,7 @@
   width: 400px;
   height: min(600px, calc(100vh - 120px));
   pointer-events: none;
-  font-family: "DM Sans", "DM Sans Fallback", sans-serif;
+  font-family: "Anek Latin", "DM Sans Fallback", sans-serif;
   color: var(--text);
 }
 @media (min-width: 1024px) {
@@ -38,7 +38,7 @@
   }
 }
 
-.vchat :focus-visible { outline: 2px solid #1e80c2; outline-offset: 2px; }
+.vchat :focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
 .vchat .vchat-head :focus-visible { outline-color: #fff; }
 
 /* ─── Opening and closing ─────────────────────────────────── */
@@ -119,7 +119,7 @@
   background: var(--navy);
   color: #fff;
 }
-.vchat-name { font-family: "Playfair Display", Georgia, serif; font-size: 21px; line-height: 1.3; }
+.vchat-name { font-family: "Anybody", sans-serif; font-weight: 800; font-size: 21px; line-height: 1.3; }
 .vchat-role { font-size: 14px; color: #c3d0dd; }
 .vchat-close {
   align-self: center;
@@ -144,8 +144,9 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(10, 30, 50, 0.25) transparent;
 }
-.vchat-intro h2 {
-  font-family: "Playfair Display", Georgia, serif;
+.vchat .vchat-intro h2 {
+  font-family: "Anybody", sans-serif;
+  font-weight: 800;
   font-size: 26px;
   line-height: 1.2;
   color: var(--navy);
@@ -164,7 +165,7 @@
   color: var(--blue);
   transition: color 150ms ease;
 }
-.vchat-intro li button:active { color: #1e80c2; }
+.vchat-intro li button:active { color: #0b57d0; }
 
 .vchat-msg {
   font-size: 15px;
@@ -176,7 +177,7 @@
 .vchat-msg p + p, .vchat-msg p + ul, .vchat-msg ul + p { margin-top: 10px; }
 .vchat-msg ul { padding-left: 18px; list-style: disc; }
 .vchat-msg li + li { margin-top: 5px; }
-.vchat-msg li::marker { color: #1e80c2; }
+.vchat-msg li::marker { color: #0b57d0; }
 .vchat-mine {
   width: fit-content;
   max-width: 85%;
@@ -188,7 +189,7 @@
   white-space: pre-wrap;
 }
 .vchat-wait { color: var(--soft); animation: vchat-wait 1.4s ease-in-out infinite alternate; }
-.vchat-error { padding-left: 14px; border-left: 2px solid #b3372b; }
+.vchat-error { padding: 12px 14px; border-radius: 12px; background: #ffe0ea; }
 .vchat-error button {
   min-height: 44px;
   font-weight: 600;
@@ -264,13 +265,13 @@
   .vchat-head { padding-left: 20px; }
   .vchat-foot { padding-inline: 20px; }
   .vchat-foot > p span { display: none; }
-  .vchat-intro h2 { font-size: 24px; }
+  .vchat .vchat-intro h2 { font-size: 24px; }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .vchat-launch:hover { background: #12304e; }
+  .vchat-launch:hover { background: #12308a; }
   .vchat-close:hover { background: rgba(255, 255, 255, 0.12); }
-  .vchat-intro li button:hover { color: #1e80c2; }
+  .vchat-intro li button:hover { color: #0b57d0; }
   .vchat-foot form button:not(:disabled):hover { background: var(--blue); }
   .vchat-foot a:hover { text-decoration-color: currentColor; }
 }

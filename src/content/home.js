@@ -82,7 +82,7 @@ export const faqs = [
   { q:"How does the trial session work?",
     a:"Book below, pay ₹1,000 at the studio. You'll experience a full 60-minute class with a senior instructor, plus a personalised feedback note after." },
   { q:"Can I freeze my membership?",
-    a:"Yes — up to 60 days per year with 3 days' notice. We believe life happens and your membership should flex with you." },
+    a:"Yes, up to 3 times per month. Tell us in advance on WhatsApp or by email, and we'll extend your plan's validity to match. Trial and single sessions can't be frozen." },
   { q:"How small are the classes?",
     a:"We keep our classes intentionally small — recommended by physiotherapy clinics across Pune specifically because of this. Instructors know your name, your history, and your form." },
 ];
