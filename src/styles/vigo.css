@@ -1,0 +1,72 @@
+/* Vigo's puppet. Every part is the same size and stacked in place; the outer
+   element of each limb holds the pose, the inner one does the repeating motion.
+   Set the size with --vigo-w. */
+.vigo {
+  --settle: cubic-bezier(0.23, 1, 0.32, 1);
+  --sway: cubic-bezier(0.45, 0, 0.55, 1);
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--vigo-w, 140px);
+  aspect-ratio: 416 / 480;
+  pointer-events: none;
+}
+.vigo span { position: absolute; inset: 0; display: block; }
+.vigo-part { background: url("/site/vigo.webp") 0 0 / 400% 200% no-repeat; }
+.vigo-arm-l .vigo-part { background-position: 33.333% 0; }
+.vigo-arm-r .vigo-part { background-position: 66.667% 0; }
+.vigo-body { background-position: 100% 0; }
+.vigo-face { background-position: 0 100%; }
+.vigo-lids { background-position: 33.333% 100%; opacity: 0; }
+.vigo-shut { background-position: 66.667% 100%; opacity: 0; }
+
+/* Joints */
+.vigo-tail { transform-origin: 59.3% 79%; animation: vigo-tail 2.6s var(--sway) infinite alternate; }
+.vigo-arm-l, .vigo-arm-l span { transform-origin: 33.8% 55.2%; }
+.vigo-arm-r, .vigo-arm-r span { transform-origin: 53.4% 55.2%; }
+.vigo-head, .vigo-nod { transform-origin: 43.6% 48.6%; }
+.vigo-body { transform-origin: 43.6% 100%; }
+.vigo-arm, .vigo-head { transition: transform 420ms var(--settle); }
+
+/* Alive while waiting */
+.vigo-nod { animation: vigo-breathe 2.6s var(--sway) infinite alternate; }
+.vigo-lids { animation: vigo-blink 4.7s linear infinite; }
+
+.vigo[data-mood="wave"] .vigo-arm-l { transform: rotate(46deg) scale(1.18); }
+.vigo[data-mood="wave"] .vigo-arm-l span { animation: vigo-wave 340ms var(--sway) 6 alternate; }
+.vigo[data-mood="wave"] .vigo-head { transform: rotate(4deg); }
+
+.vigo[data-mood="listen"] .vigo-head { transform: translateY(1%) rotate(-5deg); }
+.vigo[data-mood="listen"] .vigo-shut,
+.vigo[data-mood="think"] .vigo-shut,
+.vigo[data-mood="sorry"] .vigo-shut { opacity: 1; }
+
+.vigo[data-mood="think"] .vigo-nod { animation: vigo-ponder 1.5s var(--sway) infinite alternate; }
+
+.vigo[data-mood="talk"] .vigo-shut { animation: vigo-talk 420ms linear infinite; }
+.vigo[data-mood="talk"] .vigo-nod { animation-duration: 700ms; }
+
+.vigo[data-mood="happy"] .vigo-lids { opacity: 1; animation: none; }
+.vigo[data-mood="happy"] .vigo-arm-l { transform: rotate(52deg) scale(1.18); }
+.vigo[data-mood="happy"] .vigo-arm-r { transform: rotate(-52deg) scale(1.18); }
+.vigo[data-mood="happy"] .vigo-nod { animation: vigo-bounce 300ms var(--sway) infinite alternate; }
+.vigo[data-mood="happy"] .vigo-tail { animation-duration: 400ms; }
+
+.vigo[data-mood="sorry"] .vigo-lids { opacity: 1; animation: none; }
+.vigo[data-mood="sorry"] .vigo-head { transform: translateY(2.5%) rotate(-8deg); }
+.vigo[data-mood="sorry"] .vigo-arm-l { transform: rotate(-10deg); }
+.vigo[data-mood="sorry"] .vigo-arm-r { transform: rotate(10deg); }
+
+@keyframes vigo-tail { from { transform: rotate(-3deg); } to { transform: rotate(5deg); } }
+@keyframes vigo-breathe { to { transform: translateY(0.9%); } }
+@keyframes vigo-blink { 0%, 95.9% { opacity: 0; } 96%, 99% { opacity: 1; } 99.1%, 100% { opacity: 0; } }
+@keyframes vigo-wave { to { transform: rotate(16deg); } }
+@keyframes vigo-ponder { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+@keyframes vigo-talk { 0%, 45% { opacity: 0; } 45.1%, 100% { opacity: 1; } }
+@keyframes vigo-bounce { to { transform: translateY(-1.6%); } }
+
+/* The face still changes with the mood; nothing sways or waves */
+@media (prefers-reduced-motion: reduce) {
+  .vigo .vigo-part, .vigo .vigo-nod, .vigo .vigo-arm span { animation: none !important; }
+  .vigo .vigo-arm, .vigo .vigo-head { transition: none; }
+}

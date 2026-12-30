@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { X, ArrowUp, MessageCircle } from "lucide-react";
+import { X, ArrowUp } from "lucide-react";
 import { whatsappLink } from "../../config/site";
+import Vigo from "./Vigo";
 import { claimPopupSlot, releasePopupSlot } from "./popupGate";
 import "../../styles/chat.css";
 
@@ -172,6 +173,8 @@ export default function ChatBot() {
   const [input, setInput]         = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [failed, setFailed]       = useState(false);
+  const [gesture, setGesture]     = useState(null); // a short wave or cheer that ends by itself
+  const [isHinted, setIsHinted]   = useState(false); // pointer or focus is on the launcher
   const rootRef     = useRef(null);
   const logRef      = useRef(null);
   const inputRef    = useRef(null);
@@ -215,6 +218,18 @@ export default function ChatBot() {
     };
   }, [isOpen]);
 
+  // Vigo waves each time the chat opens
+  useEffect(() => { if (isOpen) setGesture("wave"); }, [isOpen]);
+  useEffect(() => {
+    if (!gesture) return;
+    const t = setTimeout(() => setGesture(null), gesture === "wave" ? 2200 : 1500);
+    return () => clearTimeout(t);
+  }, [gesture]);
+
+  const isReplying = isStreaming && !!messages[messages.length - 1]?.content;
+  const mood = isReplying ? "talk" : isStreaming ? "think" : failed ? "sorry"
+    : gesture || (input.trim() ? "listen" : "idle");
+
   // Follow the conversation inside the log only, never the page behind it
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = messages.length ? logRef.current.scrollHeight : 0;
@@ -242,6 +257,7 @@ export default function ChatBot() {
         setMessages([...history, { role: "assistant", content: reply }]);
       });
       if (!reply.trim()) throw new Error("Empty reply");
+      setGesture("happy");
     } catch (err) {
       console.error("Chat failed:", err);
       setMessages(history);
@@ -272,8 +288,13 @@ export default function ChatBot() {
           <div className="vchat-shadow" aria-hidden="true" />
           <section className="vchat-panel" role="dialog" aria-label="Chat with Vigo, the studio's AI assistant">
             <header className="vchat-head">
-              <p className="vchat-name">Vigo</p>
-              <p className="vchat-role">AI assistant at Vigour</p>
+              {messages.length > 0 && (
+                <span className="vchat-face"><Vigo mood={mood} /></span>
+              )}
+              <div>
+                <p className="vchat-name">Vigo</p>
+                <p className="vchat-role">AI assistant at Vigour</p>
+              </div>
               <button type="button" className="vchat-close" onClick={() => close()} aria-label="Close chat">
                 <X size={20} aria-hidden="true" />
               </button>
@@ -282,8 +303,13 @@ export default function ChatBot() {
             <div className="vchat-log" ref={logRef} aria-live="polite" aria-busy={isStreaming}>
               {messages.length === 0 ? (
                 <div className="vchat-intro">
-                  <h2>What would you like to know?</h2>
-                  <p>Pick a question, or type your own below.</p>
+                  <div className="vchat-hello">
+                    <div>
+                      <h2>What would you like to know?</h2>
+                      <p>Pick one, or type your own.</p>
+                    </div>
+                    <Vigo mood={mood} />
+                  </div>
                   <ul>
                     {QUESTIONS.map((q) => (
                       <li key={q}><button type="button" onClick={() => send(q)}>{q}</button></li>
@@ -326,9 +352,10 @@ export default function ChatBot() {
         </>
       )}
       <button type="button" className="vchat-launch" ref={launcherRef} onClick={() => setIsOpen(true)}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setIsHinted(true)} onPointerLeave={() => setIsHinted(false)}
         aria-label="Ask a question" aria-expanded={isOpen}>
-        <MessageCircle size={22} aria-hidden="true" />
-        <span>Ask a question</span>
+        <span className="vchat-peek"><Vigo mood={isHinted ? "happy" : "idle"} /></span>
+        <span className="vchat-label">Ask a question</span>
       </button>
     </div>
   );
