@@ -43,7 +43,7 @@ export const allTestimonials = [
 export const plans = [
   { name:"Experience",
     price:"₹1,999",  sub:"3 sessions",  perClass:"₹666 per session",  amount:1999,
-    features:["All apparatus","Guided by trainer","Beginner friendly","The next step after your trial"],
+    features:["All apparatus","Guided by trainer","Beginner friendly"],
     highlight:false },
   { name:"Starter",
     price:"₹7,000",  sub:"8 sessions",  perClass:"₹875 per session",  amount:7000,
