@@ -373,6 +373,26 @@
 .vp .place-links a { padding-block: 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 @media (min-width: 960px) { .vp .place-grid { grid-template-columns: 7fr 5fr; } }
 
+/* ─── Instagram: the live feed, hung on a kite ─── */
+.vp .insta { background: var(--lime); --focus: var(--ink); overflow: clip; }
+.vp .insta-copy { align-self: center; }
+.vp .insta-copy .lede { margin: 20px 0 30px; max-width: 24em; }
+.vp .insta-handle { margin-top: 12px; font-weight: 600; }
+.vp .insta-show { position: relative; padding: 118px 0 40px; }
+.vp .insta-kite { position: absolute; left: 50%; top: 50%; width: min(840px, 175%); translate: -50% -50%; }
+.vp .insta-vigo { --vigo-w: 116px; position: absolute; top: -12px; left: calc(50% + min(220px, 50%) - 124px); }
+.vp .insta-card { position: relative; width: min(100%, 440px); margin-inline: auto; overflow: hidden; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px #081a4a45; }
+.vp .insta-card iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; } /* not visibility: Instagram never finishes drawing while hidden */
+.vp .insta-card[data-live="true"] iframe { opacity: 1; pointer-events: auto; }
+.vp .insta-ours { display: grid; gap: 20px; padding: 24px 0 26px; color: var(--ink); }
+.vp .insta-who { display: flex; align-items: center; gap: 16px; padding-inline: 24px; line-height: 1.35; }
+.vp .insta-who img { width: 84px; height: auto; }
+.vp .insta-who strong { display: block; }
+.vp .insta-shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.vp .insta-shots img { width: 100%; height: auto; }
+.vp .insta-all { position: absolute; inset: auto 0 0; display: grid; place-items: center; height: 49px; background: #fff; color: var(--ink); outline-offset: -6px; }
+.vp :is(.insta-more, .insta-all) { text-align: center; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
 /* ─── Footer ─── */
 .vp .foot { overflow: clip; background: var(--ink); color: #fff; --focus: var(--marigold); }
 .vp .foot-top { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 24px; padding-block: 72px 24px; }

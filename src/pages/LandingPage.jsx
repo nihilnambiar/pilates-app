@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import ChatBot from "../components/shared/ChatBot";
 import Goals from "../components/shared/Goals";
 import QuizNudge from "../components/shared/QuizNudge";
+import InstagramFeed from "../components/site/InstagramFeed";
 import WhatsAppButton from "../components/shared/WhatsAppButton";
 import Hero from "../components/site/Hero";
 import Kite, { KITE as K } from "../components/site/Kite";
@@ -250,6 +251,8 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        <InstagramFeed />
       </main>
       <SiteFooter home />
 
